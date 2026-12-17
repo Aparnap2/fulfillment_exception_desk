@@ -1,7 +1,8 @@
-"""Playwright E2E walkthrough for V1.2 with human-readable pacing, login, LangGraph agent, AI summary, and Mockoon."""
+"""Playwright E2E walkthrough demonstrating proactive event-driven agentic workflow (no manual typing)."""
 
 from pathlib import Path
 import shutil
+import uuid
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -35,67 +36,106 @@ def main() -> None:
         # 1. Dashboard
         expect(page.get_by_text("Operations Dashboard")).to_be_visible()
         expect(page.get_by_text("FED-1001").first).to_be_visible()
-        page.wait_for_timeout(2200)
+        page.wait_for_timeout(2000)
         page.screenshot(path=str(MEDIA_DIR / "01-dashboard.png"), full_page=True)
 
-        # 2. Exceptions list + search ORD-10482
+        # 2. Fire proactive complaint.received webhook event (no manual UI typing)
+        csrf = page.evaluate(
+            "document.cookie.split('; ').find(r => r.startsWith('fed_csrf='))?.split('=')[1] || ''"
+        )
+        page.evaluate(
+            """async ({ csrf, evtId, extId, corrId }) => {
+                await fetch('/api/v1/events/ingest', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        event_id: evtId,
+                        event_type: 'complaint.received',
+                        schema_version: 1,
+                        tenant_id: '00000000-0000-0000-0000-000000000001',
+                        source: 'gorgias_webhook',
+                        external_event_id: extId,
+                        occurred_at: new Date().toISOString(),
+                        correlation_id: corrId,
+                        payload: {
+                            order_number: 'ORD-10482',
+                            customer_claim: 'Customer reports 1 Linen Shirt missing from delivered ORD-10482.'
+                        }
+                    })
+                });
+            }""",
+            {
+                "csrf": csrf,
+                "evtId": str(uuid.uuid4()),
+                "extId": f"e2e-evt-{uuid.uuid4().hex[:8]}",
+                "corrId": str(uuid.uuid4()),
+            },
+        )
+
+        # 3. Exceptions list -> open FED-1001 (ORD-10482)
         page.get_by_role("link", name="Exceptions", exact=True).click()
         expect(page.get_by_role("heading", name="Exceptions")).to_be_visible()
-        page.wait_for_timeout(1000)
-        search_box = page.get_by_label("Search cases")
-        search_box.click()
-        search_box.press_sequentially("ORD-10482", delay=120)
+        page.get_by_label("Search cases").fill("ORD-10482")
         expect(page.get_by_text("Maya Lin").first).to_be_visible()
-        page.wait_for_timeout(1800)
+        page.wait_for_timeout(1500)
         page.screenshot(path=str(MEDIA_DIR / "02-cases-list.png"), full_page=True)
 
-        # 3. Case Detail (ORD-10482 / FED-1001) + Run LangGraph Agent + AI Summary
+        # 4. Case Detail: Inspect proactive LangGraph Agent trace & AI-drafted follow-up
         page.get_by_role("link", name="FED-1001").first.click()
         expect(page.get_by_role("heading", name="ORD-10482")).to_be_visible()
-        expect(page.get_by_text("Linen Shirt — Blue / M").first).to_be_visible()
-        page.wait_for_timeout(1500)
-        page.get_by_role("button", name="Run Agent").first.click()
+        expect(page.get_by_text("Investigation Agent (LangGraph)")).to_be_visible()
+        expect(page.get_by_text("compare_fulfillment_quantities").first).to_be_visible()
         page.wait_for_timeout(2500)
-        page.get_by_role("button", name="AI Summary").first.click()
-        page.wait_for_timeout(2200)
         page.screenshot(path=str(MEDIA_DIR / "03-case-detail-ord10482.png"), full_page=True)
 
-        # 4. Scroll down & send Warehouse Follow-up via Mockoon
-        fu_input = page.get_by_placeholder(
-            "Ask 3PL for pack-station scan, scale weight, or bin count..."
+        # 5. Simulate incoming warehouse.evidence_received webhook -> auto-resumes paused AgentRun
+        case_id = page.url.rstrip("/").split("/")[-1]
+        page.evaluate(
+            """async ({ csrf, evtId, extId, corrId, caseId }) => {
+                await fetch('/api/v1/events/ingest', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        event_id: evtId,
+                        event_type: 'warehouse.evidence_received',
+                        schema_version: 1,
+                        tenant_id: '00000000-0000-0000-0000-000000000001',
+                        source: '3pl_webhook',
+                        external_event_id: extId,
+                        occurred_at: new Date().toISOString(),
+                        correlation_id: corrId,
+                        payload: {
+                            case_id: caseId,
+                            description: '3PL scale weight 0.82 lb confirms only 1 Linen Shirt was packed.'
+                        }
+                    })
+                });
+            }""",
+            {
+                "csrf": csrf,
+                "evtId": str(uuid.uuid4()),
+                "extId": f"e2e-wh-{uuid.uuid4().hex[:8]}",
+                "corrId": str(uuid.uuid4()),
+                "caseId": case_id,
+            },
         )
-        fu_input.scroll_into_view_if_needed()
-        page.wait_for_timeout(1000)
-        fu_input.press_sequentially(
-            "Please confirm carton weight and pack-station scan for ORD-10482.",
-            delay=35,
-        )
-        page.wait_for_timeout(800)
-        page.get_by_role("button", name="Send via Mockoon Adapter").click()
-        page.wait_for_timeout(2000)
-        expect(
-            page.get_by_text(
-                "Please confirm carton weight and pack-station scan for ORD-10482."
-            ).first
-        ).to_be_visible()
+        page.reload(wait_until="networkidle")
+        expect(page.get_by_text("3PL scale weight 0.82 lb").first).to_be_visible()
+        page.wait_for_timeout(2500)
         page.screenshot(path=str(MEDIA_DIR / "04-warehouse-followup.png"), full_page=True)
 
-        # 5. CSV Imports
+        # 6. CSV Imports & Integrations
         page.get_by_role("link", name="CSV Imports").click()
         expect(page.get_by_role("heading", name="CSV Imports")).to_be_visible()
-        page.wait_for_timeout(1000)
-        page.get_by_label("Orders CSV file").set_input_files("data/samples/orders_sample.csv")
-        page.wait_for_timeout(800)
-        page.get_by_role("button", name="Upload Orders CSV").click()
-        expect(page.get_by_text("Latest Import Result (orders_csv)")).to_be_visible()
-        page.wait_for_timeout(2000)
+        page.wait_for_timeout(1500)
         page.screenshot(path=str(MEDIA_DIR / "05-csv-imports.png"), full_page=True)
 
-        # 6. Integrations
         page.get_by_role("link", name="Integrations").click()
         expect(page.get_by_role("heading", name="Integrations")).to_be_visible()
         expect(page.get_by_text("Connected").first).to_be_visible()
-        page.wait_for_timeout(2000)
+        page.wait_for_timeout(1500)
         page.screenshot(path=str(MEDIA_DIR / "06-integrations.png"), full_page=True)
 
         video = page.video
@@ -108,7 +148,7 @@ def main() -> None:
 
     if VIDEO_TMP_DIR.exists():
         shutil.rmtree(VIDEO_TMP_DIR)
-    print("V1.2 E2E screenshots and human-paced recording saved to docs/media/")
+    print("Proactive agentic E2E screenshots and recording saved to docs/media/")
 
 
 if __name__ == "__main__":
