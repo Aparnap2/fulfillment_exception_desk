@@ -124,6 +124,41 @@ class DeterministicGoalPlanner(AgentPlanner):
             )
 
         if "get_warehouse_evidence" not in obs:
+            # Adaptive branch: if split shipment or tracking exists, inspect packages & tracking first!
+            ful_data = obs.get("get_fulfillments", {})
+            fulfillments = ful_data.get("fulfillments", []) if isinstance(ful_data, dict) else []
+            if len(fulfillments) > 1 and "get_packages" not in obs:
+                return (
+                    AgentDecision(
+                        action="call_tool",
+                        decision_category="gather_context",
+                        tool_name="get_packages",
+                        rationale="Multiple fulfillments detected; inspect package-level carrier statuses first.",
+                    ),
+                    "deterministic",
+                    "rule_planner_v2",
+                    0,
+                    0,
+                    Decimal("0"),
+                )
+            if "get_packages" in obs and "get_tracking_events" not in obs:
+                raw_pkgs = obs.get("get_packages")
+                pkgs = raw_pkgs.get("packages", []) if isinstance(raw_pkgs, dict) else []
+                if pkgs:
+                    return (
+                        AgentDecision(
+                            action="call_tool",
+                            decision_category="gather_context",
+                            tool_name="get_tracking_events",
+                            rationale="Inspect carrier tracking events for multi-package shipment.",
+                        ),
+                        "deterministic",
+                        "rule_planner_v2",
+                        0,
+                        0,
+                        Decimal("0"),
+                    )
+
             return (
                 AgentDecision(
                     action="call_tool",
@@ -132,7 +167,7 @@ class DeterministicGoalPlanner(AgentPlanner):
                     rationale="Inspect existing warehouse evidence and follow-up responses.",
                 ),
                 "deterministic",
-                "rule_planner_v1",
+                "rule_planner_v2",
                 0,
                 0,
                 Decimal("0"),
@@ -160,6 +195,47 @@ class DeterministicGoalPlanner(AgentPlanner):
             for e in evidence_list
             if isinstance(e, dict) and e.get("evidence_id")
         ]
+
+        # Adaptive check: if a second package is still in_transit, do NOT flag missing item
+        pkgs_data = obs.get("get_packages", {})
+        pkgs = pkgs_data.get("packages", []) if isinstance(pkgs_data, dict) else []
+        if any(isinstance(p, dict) and p.get("status") == "in_transit" for p in pkgs):
+            return (
+                AgentDecision(
+                    action="finish",
+                    decision_category="conclude",
+                    rationale="Second package is still in transit; do not classify as missing item yet.",
+                    verified_facts=["One or more packages for this order remain in_transit."],
+                    recommended_next_action="monitor_in_transit_package",
+                    evidence_references=ev_ids,
+                ),
+                "deterministic",
+                "rule_planner_v2",
+                0,
+                0,
+                Decimal("0"),
+            )
+
+        # Insufficient information check: no order linked
+        items_data = obs.get("get_order_items", {})
+        items_list = items_data.get("items", []) if isinstance(items_data, dict) else []
+        if not items_list:
+            return (
+                AgentDecision(
+                    action="finish",
+                    decision_category="request_approval",
+                    rationale="Insufficient order/SKU context; requesting human clarification.",
+                    missing_evidence=["Order reference or SKU identification from customer."],
+                    recommended_next_action="request_customer_clarification",
+                    evidence_references=ev_ids,
+                    pause_status="waiting_for_approval",
+                ),
+                "deterministic",
+                "rule_planner_v2",
+                0,
+                0,
+                Decimal("0"),
+            )
 
         if has_shortage and not has_wh_response and not has_draft_fu and "create_followup_draft" not in obs:
             ful_list = obs.get("get_fulfillments", {})
@@ -332,18 +408,28 @@ def _run_graph_loop(
     run: AgentRun,
     tool_ctx: ToolContext,
     planner: AgentPlanner,
+    *,
+    max_wall_clock_seconds: float = 60.0,
+    max_cost_usd: Decimal = Decimal("0.50"),
 ) -> AgentRun:
     """Execute the LangGraph StateGraph investigation loop with persisted step traces."""
+    loop_started = time.monotonic()
 
     def plan_node(state: AgentGraphState) -> AgentGraphState:
-        if state["iteration"] >= state["max_iterations"] or state["tool_calls"] >= state["max_tool_calls"]:
+        elapsed = time.monotonic() - loop_started
+        if (
+            state["iteration"] >= state["max_iterations"]
+            or state["tool_calls"] >= state["max_tool_calls"]
+            or elapsed >= max_wall_clock_seconds
+            or Decimal(str(run.estimated_cost_usd)) >= max_cost_usd
+        ):
             return {
                 **state,
                 "status": "timed_out",
                 "last_decision": {
                     "action": "finish",
                     "decision_category": "conclude",
-                    "rationale": "Execution budget reached.",
+                    "rationale": "Execution budget (iterations, tools, wall-clock, or cost) reached.",
                     "recommended_next_action": "request_human_review",
                 },
             }
