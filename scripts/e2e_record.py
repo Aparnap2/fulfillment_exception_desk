@@ -1,4 +1,4 @@
-"""Playwright E2E walkthrough for V1.1 with human-readable pacing, login, AI summary, and Mockoon."""
+"""Playwright E2E walkthrough for V1.2 with human-readable pacing, login, LangGraph agent, AI summary, and Mockoon."""
 
 from pathlib import Path
 import shutil
@@ -35,27 +35,29 @@ def main() -> None:
         # 1. Dashboard
         expect(page.get_by_text("Operations Dashboard")).to_be_visible()
         expect(page.get_by_text("FED-1001").first).to_be_visible()
-        page.wait_for_timeout(2500)
+        page.wait_for_timeout(2200)
         page.screenshot(path=str(MEDIA_DIR / "01-dashboard.png"), full_page=True)
 
         # 2. Exceptions list + search ORD-10482
         page.get_by_role("link", name="Exceptions", exact=True).click()
         expect(page.get_by_role("heading", name="Exceptions")).to_be_visible()
-        page.wait_for_timeout(1200)
+        page.wait_for_timeout(1000)
         search_box = page.get_by_label("Search cases")
         search_box.click()
         search_box.press_sequentially("ORD-10482", delay=120)
         expect(page.get_by_text("Maya Lin").first).to_be_visible()
-        page.wait_for_timeout(2000)
+        page.wait_for_timeout(1800)
         page.screenshot(path=str(MEDIA_DIR / "02-cases-list.png"), full_page=True)
 
-        # 3. Case Detail (ORD-10482 / FED-1001) + AI Summary
+        # 3. Case Detail (ORD-10482 / FED-1001) + Run LangGraph Agent + AI Summary
         page.get_by_role("link", name="FED-1001").first.click()
         expect(page.get_by_role("heading", name="ORD-10482")).to_be_visible()
         expect(page.get_by_text("Linen Shirt — Blue / M").first).to_be_visible()
-        page.wait_for_timeout(1800)
-        page.get_by_role("button", name="AI Summary").click()
+        page.wait_for_timeout(1500)
+        page.get_by_role("button", name="Run Agent").first.click()
         page.wait_for_timeout(2500)
+        page.get_by_role("button", name="AI Summary").first.click()
+        page.wait_for_timeout(2200)
         page.screenshot(path=str(MEDIA_DIR / "03-case-detail-ord10482.png"), full_page=True)
 
         # 4. Scroll down & send Warehouse Follow-up via Mockoon
@@ -70,7 +72,7 @@ def main() -> None:
         )
         page.wait_for_timeout(800)
         page.get_by_role("button", name="Send via Mockoon Adapter").click()
-        page.wait_for_timeout(2200)
+        page.wait_for_timeout(2000)
         expect(
             page.get_by_text(
                 "Please confirm carton weight and pack-station scan for ORD-10482."
@@ -81,19 +83,19 @@ def main() -> None:
         # 5. CSV Imports
         page.get_by_role("link", name="CSV Imports").click()
         expect(page.get_by_role("heading", name="CSV Imports")).to_be_visible()
-        page.wait_for_timeout(1200)
+        page.wait_for_timeout(1000)
         page.get_by_label("Orders CSV file").set_input_files("data/samples/orders_sample.csv")
         page.wait_for_timeout(800)
         page.get_by_role("button", name="Upload Orders CSV").click()
         expect(page.get_by_text("Latest Import Result (orders_csv)")).to_be_visible()
-        page.wait_for_timeout(2200)
+        page.wait_for_timeout(2000)
         page.screenshot(path=str(MEDIA_DIR / "05-csv-imports.png"), full_page=True)
 
         # 6. Integrations
         page.get_by_role("link", name="Integrations").click()
         expect(page.get_by_role("heading", name="Integrations")).to_be_visible()
         expect(page.get_by_text("Connected").first).to_be_visible()
-        page.wait_for_timeout(2200)
+        page.wait_for_timeout(2000)
         page.screenshot(path=str(MEDIA_DIR / "06-integrations.png"), full_page=True)
 
         video = page.video
@@ -106,7 +108,7 @@ def main() -> None:
 
     if VIDEO_TMP_DIR.exists():
         shutil.rmtree(VIDEO_TMP_DIR)
-    print("V1.1 E2E screenshots and human-paced recording saved to docs/media/")
+    print("V1.2 E2E screenshots and human-paced recording saved to docs/media/")
 
 
 if __name__ == "__main__":

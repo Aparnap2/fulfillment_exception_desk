@@ -169,6 +169,19 @@ Full browser E2E recording (Playwright Chromium against live PostgreSQL + Mockoo
 
 ---
 
+## Backend Observability, Monitoring & LLM/Agent Tracing
+
+### 7. Structured JSON Logs (`structlog` + `X-Correlation-ID`)
+![Backend Structured Logs](docs/media/07-backend-structured-logs.png)
+
+### 8. Monitoring Probes (`/ready` & `/metrics`)
+![Monitoring Metrics and Health](docs/media/08-monitoring-metrics-health.png)
+
+### 9. LLM Telemetry & LangGraph Agent Execution Trace (`agent_runs`, `agent_steps`, `llm_telemetry`)
+![LLM and Agent Tracing](docs/media/09-llm-agent-tracing.png)
+
+---
+
 ## Known Limitations (V1)
 
 - **Development-only auth:** Single default operator identity (`ops.manager@brand.example`); no login, RBAC, or multi-tenant isolation.
