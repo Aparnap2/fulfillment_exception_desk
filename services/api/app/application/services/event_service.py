@@ -58,6 +58,7 @@ def ingest_and_process_event(
     """
     existing = db.scalar(
         select(InboxEvent).where(
+            InboxEvent.tenant_id == envelope.tenant_id,
             InboxEvent.source == envelope.source,
             InboxEvent.external_event_id == envelope.external_event_id,
         )
@@ -87,6 +88,7 @@ def ingest_and_process_event(
         db.rollback()
         existing2 = db.scalar(
             select(InboxEvent).where(
+                InboxEvent.tenant_id == envelope.tenant_id,
                 InboxEvent.source == envelope.source,
                 InboxEvent.external_event_id == envelope.external_event_id,
             )

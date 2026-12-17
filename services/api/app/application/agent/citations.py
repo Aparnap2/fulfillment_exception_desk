@@ -1,4 +1,4 @@
-"""Strict evidence citation schemas and backend grounding validation."""
+"""Strict evidence citation schemas and semantic backend grounding validation."""
 
 from typing import Literal
 from uuid import UUID
@@ -9,6 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.database.models import Case, Evidence
 
+ALLOWED_EVIDENCE_FIELDS = frozenset(
+    {"description", "evidence_type", "source", "source_reference", "provenance"}
+)
+
 
 class EvidenceCitation(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -17,6 +21,7 @@ class EvidenceCitation(BaseModel):
     source_type: str = Field(..., min_length=1, max_length=64)
     source_id: str = Field(..., min_length=1, max_length=128)
     field: str = Field(..., min_length=1, max_length=64)
+    quoted_value: str | None = Field(default=None, max_length=500)
 
 
 class Finding(BaseModel):
@@ -60,22 +65,52 @@ def validate_citations(
     case_id: UUID,
     citations: list[EvidenceCitation],
 ) -> tuple[list[EvidenceCitation], list[EvidenceCitation]]:
-    """Verify every citation exists in PostgreSQL and belongs to (tenant_id, case_id)."""
+    """Verify citation existence, tenant/case scope, field existence, and quoted value match."""
     if not citations:
         return [], []
 
-    valid_ids = set(
-        db.scalars(
-            select(Evidence.id)
-            .join(Case, Evidence.case_id == Case.id)
-            .where(Case.tenant_id == tenant_id, Case.id == case_id)
-        ).all()
-    )
+    ev_rows = db.scalars(
+        select(Evidence)
+        .join(Case, Evidence.case_id == Case.id)
+        .where(Case.tenant_id == tenant_id, Case.id == case_id)
+    ).all()
+    ev_map = {e.id: e for e in ev_rows}
+
     supported: list[EvidenceCitation] = []
     unsupported: list[EvidenceCitation] = []
     for c in citations:
-        if c.evidence_id in valid_ids:
-            supported.append(c)
-        else:
+        ev = ev_map.get(c.evidence_id)
+        if ev is None or c.field not in ALLOWED_EVIDENCE_FIELDS:
             unsupported.append(c)
+            continue
+        persisted_val = str(getattr(ev, c.field) or "")
+        if c.quoted_value is not None and c.quoted_value.strip().lower() not in persisted_val.lower():
+            unsupported.append(c)
+            continue
+        supported.append(c)
     return supported, unsupported
+
+
+def sanitize_findings(
+    db: Session,
+    *,
+    tenant_id: UUID,
+    case_id: UUID,
+    findings: list[Finding],
+) -> list[Finding]:
+    """Downgrade findings with unsupported citations or ai_inferred classification."""
+    sanitized: list[Finding] = []
+    for f in findings:
+        supported, unsupported = validate_citations(
+            db, tenant_id=tenant_id, case_id=case_id, citations=f.citations
+        )
+        if unsupported or not supported:
+            status_val: Literal["verified", "unverified", "unsupported"] = "unsupported"
+        elif f.classification == "ai_inferred":
+            status_val = "unverified"
+        else:
+            status_val = "verified"
+        sanitized.append(
+            f.model_copy(update={"citations": supported, "verification_status": status_val})
+        )
+    return sanitized

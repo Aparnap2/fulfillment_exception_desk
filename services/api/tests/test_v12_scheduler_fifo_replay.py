@@ -53,6 +53,17 @@ def test_selective_fifo_blocks_same_partition_allows_different_partitions(
     claimed3 = claim_next_job_partitioned(db_session)
     assert claimed3 is None
 
+    # Poison job fails & dead-letters -> must NOT permanently block order:A's second job
+    from app.infrastructure.jobs.job_queue import mark_job_failed
+
+    claimed1.max_attempts = 1
+    mark_job_failed(db_session, claimed1, "Poison payload")
+    db_session.commit()
+    assert claimed1.status == "dead_letter"
+
+    unblocked = claim_next_job_partitioned(db_session)
+    assert unblocked is not None and unblocked.idempotency_key == "fifo-2"
+
 
 def test_idempotent_overdue_warehouse_sweep_and_stale_tracking(db_session: Session) -> None:
     case = Case(

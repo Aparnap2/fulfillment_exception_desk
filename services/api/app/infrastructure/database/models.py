@@ -705,7 +705,12 @@ class InboxEvent(Base):
 
     __tablename__ = "inbox_events"
     __table_args__ = (
-        UniqueConstraint("source", "external_event_id", name="uq_inbox_events_source_ext_id"),
+        UniqueConstraint(
+            "tenant_id",
+            "source",
+            "external_event_id",
+            name="uq_inbox_events_tenant_source_ext_id",
+        ),
         Index("ix_inbox_events_tenant_type", "tenant_id", "event_type"),
     )
 

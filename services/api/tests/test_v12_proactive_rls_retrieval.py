@@ -2,21 +2,37 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.application.agent.citations import EvidenceCitation, validate_citations
+from app.application.agent.citations import (
+    EvidenceCitation,
+    Finding,
+    sanitize_findings,
+    validate_citations,
+)
 from app.application.services.approval_service import (
     create_approval_request,
     verify_approval_for_execution,
 )
+from app.application.services.event_service import ingest_and_process_event
 from app.core.exceptions import ConflictError, ValidationDomainError
-from app.infrastructure.database.models import Case
+from app.infrastructure.database.models import (
+    ActionApproval,
+    AgentRun,
+    Case,
+    ImportJob,
+    InboxEvent,
+    Order,
+    OutboxEvent,
+)
 from app.infrastructure.database.session import set_tenant_rls_context
 from app.infrastructure.retrieval.hybrid_retriever import hybrid_retriever, index_document
+from app.schemas.events import EventEnvelope
 from app.seed import DEFAULT_TENANT_ID, SECOND_TENANT_ID
 
 
@@ -145,6 +161,14 @@ def test_citation_validation_rejects_fabricated_or_cross_tenant_ids(
         source_type="support_ticket",
         source_id=ev["id"],
         field="description",
+        quoted_value="Box was sealed",
+    )
+    mismatched_c = EvidenceCitation(
+        evidence_id=uuid.UUID(ev["id"]),
+        source_type="support_ticket",
+        source_id=ev["id"],
+        field="description",
+        quoted_value="Warehouse confirmed 2 items packed",
     )
     fake_c = EvidenceCitation(
         evidence_id=uuid.uuid4(),
@@ -156,10 +180,24 @@ def test_citation_validation_rejects_fabricated_or_cross_tenant_ids(
         db_session,
         tenant_id=DEFAULT_TENANT_ID,
         case_id=uuid.UUID(case["id"]),
-        citations=[valid_c, fake_c],
+        citations=[valid_c, mismatched_c, fake_c],
     )
     assert len(supported) == 1
-    assert len(unsupported) == 1
+    assert len(unsupported) == 2
+
+    sanitized = sanitize_findings(
+        db_session,
+        tenant_id=DEFAULT_TENANT_ID,
+        case_id=uuid.UUID(case["id"]),
+        findings=[
+            Finding(
+                finding="AI thinks box was tampered.",
+                classification="ai_inferred",
+                citations=[valid_c],
+            )
+        ],
+    )
+    assert sanitized[0].verification_status == "unverified"
 
 
 def test_payload_bound_approval_rejects_tampered_payload_and_expiry(
@@ -221,31 +259,115 @@ def test_payload_bound_approval_rejects_tampered_payload_and_expiry(
         )
 
 
-def test_postgres_rls_enforces_tenant_isolation_at_db_layer(db_session: Session) -> None:
-    """Direct SQL under non-superuser fed_app_user with SET LOCAL app.tenant_id blocks cross-tenant reads."""
-    db_session.add(
-        Case(
-            tenant_id=DEFAULT_TENANT_ID,
-            case_number="FED-RLS-1",
+def test_inbox_dedup_is_tenant_scoped(db_session: Session) -> None:
+    """Two tenants using the same external_event_id from the same source must not collide."""
+    now = datetime.now(UTC)
+    env1 = EventEnvelope(
+        event_id=uuid.uuid4(),
+        event_type="order.imported",
+        schema_version=1,
+        tenant_id=DEFAULT_TENANT_ID,
+        source="shopify",
+        external_event_id="shared-ext-100",
+        occurred_at=now,
+        correlation_id=uuid.uuid4(),
+        payload={},
+    )
+    env2 = EventEnvelope(
+        event_id=uuid.uuid4(),
+        event_type="order.imported",
+        schema_version=1,
+        tenant_id=SECOND_TENANT_ID,
+        source="shopify",
+        external_event_id="shared-ext-100",
+        occurred_at=now,
+        correlation_id=uuid.uuid4(),
+        payload={},
+    )
+    _, dup1, _ = ingest_and_process_event(db_session, env1)
+    _, dup2, _ = ingest_and_process_event(db_session, env2)
+    assert dup1 is False
+    assert dup2 is False
+
+
+def test_postgres_rls_enforces_tenant_isolation_across_all_tables(db_session: Session) -> None:
+    """Direct SQL under non-superuser fed_app_user with set_config blocks cross-tenant reads on all 8 RLS tables."""
+    now = datetime.now(UTC)
+    for tid, suffix in [(DEFAULT_TENANT_ID, "T1"), (SECOND_TENANT_ID, "T2")]:
+        c = Case(
+            tenant_id=tid,
+            case_number=f"FED-RLS-{suffix}",
             exception_type="missing_item",
             status="new",
             priority="low",
-            summary="Tenant 1 case",
+            summary=f"{suffix} case",
         )
-    )
-    db_session.add(
-        Case(
-            tenant_id=SECOND_TENANT_ID,
-            case_number="FED-RLS-2",
-            exception_type="missing_item",
-            status="new",
-            priority="low",
-            summary="Tenant 2 case",
+        o = Order(
+            tenant_id=tid,
+            external_id=f"ext-rls-{suffix}",
+            order_number=f"ORD-RLS-{suffix}",
+            customer_email=f"{suffix}@example.com",
+            customer_name=suffix,
+            currency="USD",
+            order_total=Decimal("10.00"),
+            ordered_at=now,
+            source="shopify",
         )
-    )
+        db_session.add_all([c, o])
+        db_session.flush()
+        db_session.add_all(
+            [
+                ImportJob(tenant_id=tid, source="orders_csv", status="completed"),
+                AgentRun(tenant_id=tid, case_id=c.id, goal="test", status="completed"),
+                ActionApproval(
+                    tenant_id=tid,
+                    case_id=c.id,
+                    action_type="test",
+                    payload_hash=f"h-{suffix}",
+                    payload_json={},
+                    expires_at=now + timedelta(hours=1),
+                ),
+                InboxEvent(
+                    event_id=uuid.uuid4(),
+                    event_type="order.imported",
+                    tenant_id=tid,
+                    source="shopify",
+                    external_event_id=f"rls-evt-{suffix}",
+                    correlation_id=uuid.uuid4(),
+                    occurred_at=now,
+                ),
+                OutboxEvent(
+                    tenant_id=tid,
+                    aggregate_type="case",
+                    aggregate_id=str(c.id),
+                    event_type="dispatch",
+                    idempotency_key=f"rls-out-{suffix}",
+                    payload_json={},
+                ),
+            ]
+        )
+        index_document(
+            db_session,
+            tenant_id=tid,
+            case_id=c.id,
+            source_type="note",
+            source_record_id=f"doc-{suffix}",
+            provenance="system_derived",
+            content=f"{suffix} secret doc",
+            observed_at=now,
+        )
     db_session.commit()
 
-    # Ensure RLS policy & grants exist on test schema, then switch to non-superuser fed_app_user
+    rls_tables = [
+        "orders",
+        "cases",
+        "import_jobs",
+        "agent_runs",
+        "retrieved_documents",
+        "action_approvals",
+        "inbox_events",
+        "outbox_events",
+    ]
     db_session.execute(
         text(
             """
@@ -256,22 +378,30 @@ def test_postgres_rls_enforces_tenant_isolation_at_db_layer(db_session: Session)
                 END IF;
             END$$;
             GRANT USAGE ON SCHEMA public TO fed_app_user;
-            GRANT SELECT, INSERT, UPDATE, DELETE ON cases TO fed_app_user;
-            ALTER TABLE cases ENABLE ROW LEVEL SECURITY;
-            ALTER TABLE cases FORCE ROW LEVEL SECURITY;
-            DROP POLICY IF EXISTS tenant_isolation_cases ON cases;
-            CREATE POLICY tenant_isolation_cases ON cases
-            USING (
-                current_setting('app.tenant_id', true) IS NULL
-                OR current_setting('app.tenant_id', true) = ''
-                OR tenant_id = current_setting('app.tenant_id', true)::uuid
-            );
             """
         )
     )
+    for tbl in rls_tables:
+        db_session.execute(
+            text(
+                f"""
+                GRANT SELECT, INSERT, UPDATE, DELETE ON {tbl} TO fed_app_user;
+                ALTER TABLE {tbl} ENABLE ROW LEVEL SECURITY;
+                ALTER TABLE {tbl} FORCE ROW LEVEL SECURITY;
+                DROP POLICY IF EXISTS tenant_isolation_{tbl} ON {tbl};
+                CREATE POLICY tenant_isolation_{tbl} ON {tbl}
+                USING (
+                    current_setting('app.tenant_id', true) IS NULL
+                    OR current_setting('app.tenant_id', true) = ''
+                    OR tenant_id = current_setting('app.tenant_id', true)::uuid
+                );
+                """
+            )
+        )
+
     db_session.execute(text("SET LOCAL ROLE fed_app_user"))
     set_tenant_rls_context(db_session, DEFAULT_TENANT_ID)
-    visible = db_session.scalars(select(Case.case_number)).all()
-    assert "FED-RLS-1" in visible
-    assert "FED-RLS-2" not in visible
+    for tbl in rls_tables:
+        tids = db_session.execute(text(f"SELECT DISTINCT tenant_id FROM {tbl}")).scalars().all()
+        assert all(str(t) == str(DEFAULT_TENANT_ID) for t in tids), f"RLS leak in {tbl}: {tids}"
     db_session.rollback()
