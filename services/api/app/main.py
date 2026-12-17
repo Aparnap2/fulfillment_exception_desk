@@ -20,6 +20,7 @@ from app.api.routes import (
     imports,
     integrations,
     llm,
+    simulator,
     webhooks,
 )
 from app.core.config import get_settings
@@ -129,3 +130,5 @@ app.include_router(llm.router)
 app.include_router(imports.router)
 app.include_router(integrations.router)
 app.include_router(webhooks.router)
+if settings.app_env != "production":
+    app.include_router(simulator.router)
