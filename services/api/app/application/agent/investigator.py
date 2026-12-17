@@ -437,6 +437,7 @@ def _run_graph_loop(
         decision, prov, model, pt, ct, cost = planner.decide(state)
         run.model_provider = prov
         run.model_name = model
+        run.execution_mode = "deterministic_fallback" if prov == "deterministic" else "llm_agent"
         run.prompt_tokens += pt
         run.completion_tokens += ct
         run.estimated_cost_usd = Decimal(str(run.estimated_cost_usd)) + cost

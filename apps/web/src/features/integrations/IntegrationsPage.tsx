@@ -4,6 +4,13 @@ import { getJson } from "../../lib/apiClient";
 import { formatDateTime } from "../../lib/statusUtils";
 import type { AdapterStatus } from "../../types/api";
 
+const ADAPTER_SIM_LABELS: Record<string, string> = {
+  ecommerce_provider: "Shopify adapter simulation",
+  fulfillment_provider: "3PL adapter simulation",
+  support_provider: "Support adapter simulation",
+  warehouse_comms_provider: "Warehouse comms simulation",
+};
+
 export function IntegrationsPage() {
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["integrations-status"],
@@ -50,7 +57,12 @@ export function IntegrationsPage() {
               className="bg-white rounded-lg border border-slate-200 p-5 space-y-3 shadow-xs"
             >
               <div className="flex items-center justify-between">
-                <h2 className="font-mono text-sm font-semibold text-slate-900">{adapter.name}</h2>
+                <div>
+                  <h2 className="font-mono text-sm font-semibold text-slate-900">{adapter.name}</h2>
+                  <div className="text-xs text-slate-500">
+                    {ADAPTER_SIM_LABELS[adapter.name] || "Simulated adapter"} (Mockoon)
+                  </div>
+                </div>
                 <span
                   className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                     adapter.healthy
@@ -58,7 +70,7 @@ export function IntegrationsPage() {
                       : "bg-rose-50 text-rose-800 border border-rose-200"
                   }`}
                 >
-                  {adapter.healthy ? "Connected" : "Unreachable"}
+                  {adapter.healthy ? "Simulator available" : "Simulator unreachable"}
                 </span>
               </div>
               <div className="text-xs text-slate-600">

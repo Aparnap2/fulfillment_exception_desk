@@ -247,6 +247,7 @@ export interface AgentRun {
   tool_call_count: number;
   model_provider: string | null;
   model_name: string | null;
+  execution_mode?: string;
   created_at: string;
   steps: AgentStep[];
 }

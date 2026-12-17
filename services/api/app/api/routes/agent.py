@@ -50,6 +50,7 @@ class AgentRunRead(APIModel):
     max_tool_calls: int
     model_provider: str | None
     model_name: str | None
+    execution_mode: str
     prompt_tokens: int
     completion_tokens: int
     estimated_cost_usd: Decimal

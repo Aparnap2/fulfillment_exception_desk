@@ -299,6 +299,20 @@ def tool_create_followup_draft(
     ctx: ToolContext, args: CreateFollowUpDraftInput
 ) -> dict[str, object]:
     case = _get_scoped_case(ctx)
+    existing = ctx.db.scalar(
+        select(WarehouseFollowUp).where(
+            WarehouseFollowUp.case_id == case.id,
+            WarehouseFollowUp.warehouse_id == args.warehouse_id,
+            WarehouseFollowUp.status.in_(["draft", "sent", "waiting_for_response"]),
+        )
+    )
+    if existing is not None:
+        return {
+            "draft_created": False,
+            "reused_existing": True,
+            "follow_up_id": str(existing.id),
+            "requires_human_approval": True,
+        }
     fu = WarehouseFollowUp(
         case_id=case.id,
         warehouse_id=args.warehouse_id,

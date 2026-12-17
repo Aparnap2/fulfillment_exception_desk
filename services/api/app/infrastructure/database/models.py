@@ -652,6 +652,9 @@ class AgentRun(Base):
     max_tool_calls: Mapped[int] = mapped_column(Integer, nullable=False, default=12)
     model_provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
     model_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    execution_mode: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="deterministic_fallback"
+    )
     prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     completion_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     estimated_cost_usd: Mapped[Decimal] = mapped_column(

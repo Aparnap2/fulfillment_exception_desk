@@ -450,13 +450,22 @@ export function CaseDetailPage() {
               <div className="space-y-2 text-xs">
                 {agentRuns.slice(0, 2).map((run) => (
                   <div key={run.id} className="border border-slate-200 rounded p-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900">
                         Status: <span className="font-mono">{run.status}</span>
                       </span>
-                      <span className="text-slate-500">
-                        {run.tool_call_count} tools · {run.iteration_count} steps
+                      <span
+                        className={`px-1.5 py-0.5 rounded font-mono text-[10px] ${
+                          run.execution_mode === "llm_agent"
+                            ? "bg-indigo-100 text-indigo-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {run.execution_mode || "deterministic_fallback"} ({run.model_name || "rule_planner"})
                       </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {run.tool_call_count} tools · {run.iteration_count} steps
                     </div>
                     <div className="space-y-1 pl-2 border-l-2 border-slate-200">
                       {run.steps.map((s) => (

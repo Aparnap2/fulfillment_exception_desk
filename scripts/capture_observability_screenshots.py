@@ -84,7 +84,7 @@ def main() -> None:
 
     # 3. PostgreSQL Agent & LLM Observability Trace
     sql = """
-SELECT left(id::text, 8) AS run_id, status, iteration_count AS iters,
+SELECT left(id::text, 8) AS run_id, status, execution_mode, iteration_count AS iters,
        tool_call_count AS tools, model_provider, model_name, created_at::timestamp(0)
 FROM agent_runs ORDER BY created_at DESC LIMIT 5;
 

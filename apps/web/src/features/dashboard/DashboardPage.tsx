@@ -1,14 +1,46 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { getJson } from "../../lib/apiClient";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router-dom";
+import { Play } from "lucide-react";
+import { getJson, postJson } from "../../lib/apiClient";
 import { formatDateTime, STATUS_LABELS } from "../../lib/statusUtils";
-import type { CaseStatus, DashboardData } from "../../types/api";
+import type { CaseStatus, CaseSummary, DashboardData, PaginatedResponse } from "../../types/api";
 import { PriorityBadge, StatusBadge } from "../../components/StatusBadge";
 
 export function DashboardPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => getJson<DashboardData>("/api/v1/dashboard"),
+  });
+
+  const demoMutation = useMutation({
+    mutationFn: async () => {
+      await postJson("/api/v1/events/ingest", {
+        event_id: crypto.randomUUID(),
+        event_type: "complaint.received",
+        schema_version: 1,
+        tenant_id: "00000000-0000-0000-0000-000000000001",
+        source: "gorgias_demo",
+        external_event_id: `demo-${Date.now()}`,
+        occurred_at: new Date().toISOString(),
+        correlation_id: crypto.randomUUID(),
+        payload: {
+          order_number: "ORD-10482",
+          customer_claim: "Customer reports 1 Linen Shirt missing from delivered ORD-10482.",
+        },
+      });
+      const cases = await getJson<PaginatedResponse<CaseSummary>>("/api/v1/cases?search=ORD-10482");
+      return cases.items[0]?.id;
+    },
+    onSuccess: (caseId) => {
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["cases"] });
+      if (caseId) {
+        navigate(`/cases/${caseId}`);
+      }
+    },
   });
 
   if (isLoading) {
@@ -54,12 +86,23 @@ export function DashboardPage() {
             Missing-item and short-shipment exception queue
           </p>
         </div>
-        <Link
-          to="/cases"
-          className="px-3.5 py-2 rounded-md bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
-        >
-          View All Exceptions
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={demoMutation.isPending}
+            onClick={() => demoMutation.mutate()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Play className="w-3.5 h-3.5" />
+            {demoMutation.isPending ? "Running Demo..." : "Run Exception Demo (ORD-10482)"}
+          </button>
+          <Link
+            to="/cases"
+            className="px-3.5 py-2 rounded-md bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
+          >
+            View All Exceptions
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">

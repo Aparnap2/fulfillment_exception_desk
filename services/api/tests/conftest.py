@@ -16,12 +16,31 @@ TEST_DB_URL = os.getenv(
 engine = create_engine(TEST_DB_URL, pool_pre_ping=True)
 TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
+from app.core.config import get_settings  # noqa: E402
 from app.infrastructure.cache.rate_limiter import rate_limiter  # noqa: E402
 from app.infrastructure.cache.redis_cache import cache_backend  # noqa: E402
 from app.infrastructure.database.session import Base, get_db  # noqa: E402
 from app.infrastructure.llm.circuit_breaker import llm_circuit_breaker  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import ensure_demo_auth_bootstrap  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _isolate_unit_tests_from_live_llm() -> Generator[None, None, None]:
+    """Ensure standard pytest runs stay fast and deterministic instead of calling live OpenRouter."""
+    if os.getenv("RUN_LIVE_LLM_TESTS", "").lower() == "true":
+        yield
+        return
+    settings = get_settings()
+    orig_llm_key = settings.llm_api_key
+    orig_or_key = settings.openrouter_api_key
+    settings.llm_api_key = ""
+    settings.openrouter_api_key = ""
+    try:
+        yield
+    finally:
+        settings.llm_api_key = orig_llm_key
+        settings.openrouter_api_key = orig_or_key
 
 
 @pytest.fixture(scope="session", autouse=True)
