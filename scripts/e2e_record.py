@@ -33,20 +33,29 @@ def main() -> None:
         page.screenshot(path=str(MEDIA_DIR / "00-login.png"), full_page=True)
         page.get_by_role("button", name="Sign In").click()
 
-        # 1. Dashboard -> Click One-Click Demo Launcher
-        expect(page.get_by_text("Operations Dashboard")).to_be_visible()
+        # 1. Operations Command Center -> Admin Diagnostics Trigger
+        expect(page.get_by_role("heading", name="Operations Command Center")).to_be_visible()
         expect(page.get_by_text("FED-1001").first).to_be_visible()
         page.wait_for_timeout(2000)
         page.screenshot(path=str(MEDIA_DIR / "01-dashboard.png"), full_page=True)
-        page.get_by_role("button", name="Run Exception Demo (ORD-10482)").click()
+        page.get_by_role("link", name="Diagnostics", exact=True).click()
+        expect(page.get_by_role("heading", name="Environment & Diagnostics")).to_be_visible()
+        page.get_by_role("button", name="Trigger Synthetic Complaint (ORD-10482)").click()
         page.wait_for_timeout(2500)
 
-        # 2. Case Detail auto-navigated after proactive complaint.received event
+        # 2. Investigation Workspace auto-navigated after proactive complaint.received event
         expect(page.get_by_role("heading", name="ORD-10482")).to_be_visible(timeout=120000)
         expect(page.get_by_text("Investigation Agent (LangGraph)")).to_be_visible()
         expect(page.get_by_text("llm_agent").or_(page.get_by_text("deterministic_fallback")).first).to_be_visible()
+        expect(page.get_by_text("Live Agent Event Stream").first).to_be_visible()
         page.wait_for_timeout(2500)
         page.screenshot(path=str(MEDIA_DIR / "03-case-detail-ord10482.png"), full_page=True)
+
+        # 2b. Human Approval Center
+        page.get_by_role("link", name="Approval Center", exact=True).click()
+        expect(page.get_by_role("heading", name="Human Approval Center")).to_be_visible()
+        page.wait_for_timeout(1500)
+        page.screenshot(path=str(MEDIA_DIR / "13-approval-center.png"), full_page=True)
 
         # 3. Exceptions list
         page.get_by_role("link", name="Exceptions", exact=True).click()
@@ -106,7 +115,7 @@ def main() -> None:
 
         page.get_by_role("link", name="Integrations").click()
         expect(page.get_by_role("heading", name="Integrations")).to_be_visible()
-        expect(page.get_by_text("Simulator available").first).to_be_visible()
+        expect(page.get_by_text("Endpoint verified").first).to_be_visible()
         page.wait_for_timeout(1500)
         page.screenshot(path=str(MEDIA_DIR / "06-integrations.png"), full_page=True)
 

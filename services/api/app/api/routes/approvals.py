@@ -6,16 +6,17 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.dependencies import get_auth_context
 from app.application.services.approval_service import create_approval_request, decide_approval
 from app.application.services.auth_service import AuthContext
-from app.infrastructure.database.models import ActionApproval
+from app.infrastructure.database.models import ActionApproval, Case
 from app.infrastructure.database.session import get_db
 from app.schemas.common import APIModel
 
 router = APIRouter(prefix="/api/v1/cases/{case_id}/approvals", tags=["approvals"])
+global_router = APIRouter(prefix="/api/v1/approvals", tags=["approvals"])
 
 
 class ActionApprovalRead(APIModel):
@@ -92,3 +93,36 @@ def decide_case_approval(
         approved=body.approved,
     )
     return ActionApprovalRead.model_validate(approval)
+
+
+class GlobalApprovalRead(ActionApprovalRead):
+    case_number: str
+    order_number: str | None
+    case_status: str
+
+
+@global_router.get("", response_model=list[GlobalApprovalRead])
+def list_tenant_approvals(
+    status_filter: str | None = None,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+) -> list[GlobalApprovalRead]:
+    """List all human approval requests across the authenticated tenant."""
+    stmt = (
+        select(ActionApproval, Case)
+        .join(Case, ActionApproval.case_id == Case.id)
+        .options(selectinload(Case.order))
+        .where(ActionApproval.tenant_id == ctx.tenant_id)
+    )
+    if status_filter:
+        stmt = stmt.where(ActionApproval.status == status_filter)
+    rows = db.execute(stmt.order_by(ActionApproval.created_at.desc()).limit(100)).all()
+    return [
+        GlobalApprovalRead(
+            **ActionApprovalRead.model_validate(app_row).model_dump(),
+            case_number=case_row.case_number,
+            order_number=case_row.order.order_number if case_row.order else None,
+            case_status=case_row.status,
+        )
+        for app_row, case_row in rows
+    ]

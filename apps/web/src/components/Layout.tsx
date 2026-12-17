@@ -1,10 +1,11 @@
 import { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, AlertCircle, Upload, Plug, LogOut } from "lucide-react";
+import { Bot, ShieldCheck, AlertCircle, Upload, Plug, LogOut, Wrench } from "lucide-react";
 import type { AuthProfile } from "../features/auth/LoginPage";
 
 const navItems = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/", label: "Command Center", icon: Bot, end: true },
+  { to: "/approvals", label: "Approval Center", icon: ShieldCheck, end: false },
   { to: "/cases", label: "Exceptions", icon: AlertCircle, end: false },
   { to: "/imports", label: "CSV Imports", icon: Upload, end: false },
   { to: "/integrations", label: "Integrations", icon: Plug, end: false },
@@ -31,7 +32,12 @@ export function Layout({
           </div>
         </div>
         <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Primary Navigation">
-          {navItems.map((item) => {
+          {[
+            ...navItems,
+            ...(user?.role === "admin"
+              ? [{ to: "/diagnostics", label: "Diagnostics", icon: Wrench, end: false }]
+              : []),
+          ].map((item) => {
             const Icon = item.icon;
             return (
               <NavLink

@@ -245,23 +245,26 @@ class MockoonWarehouseCommunicationProvider(
 
 
 def check_integrations_status() -> list[AdapterStatusRead]:
-    """Probe Mockoon health endpoint and return status for all configured adapters."""
+    """Probe actual business endpoints for each configured adapter (not just /health)."""
     settings = get_settings()
     adapters = [
         (
             "ecommerce_provider",
             settings.ecommerce_provider_base_url,
             ["GET /ecommerce/orders/{external_id}"],
+            "/ecommerce/orders/ORD-10482",
         ),
         (
             "fulfillment_provider",
             settings.fulfillment_provider_base_url,
             ["GET /fulfillment/orders/{order_external_id}/fulfillments"],
+            "/fulfillment/orders/ORD-10482/fulfillments",
         ),
         (
             "support_provider",
             settings.support_provider_base_url,
             ["GET /support/tickets/{ticket_id}"],
+            "/support/tickets/TKT-9001",
         ),
         (
             "warehouse_comms_provider",
@@ -270,22 +273,23 @@ def check_integrations_status() -> list[AdapterStatusRead]:
                 "POST /warehouse/investigations",
                 "GET /warehouse/investigations/{external_reference}",
             ],
+            "/warehouse/investigations/WH-REQ-1",
         ),
     ]
 
     results: list[AdapterStatusRead] = []
-    for name, base_url, endpoints in adapters:
+    for name, base_url, endpoints, probe_path in adapters:
         healthy = False
         err = adapter_metrics.last_error.get(name)
         try:
             with httpx.Client(timeout=2.0) as client:
-                resp = client.get(f"{base_url.rstrip('/')}/health")
+                resp = client.get(f"{base_url.rstrip('/')}{probe_path}")
                 healthy = resp.status_code < 400
                 if healthy:
                     adapter_metrics.record_success(name)
                     err = None
                 else:
-                    err = f"HTTP {resp.status_code} from {base_url}/health"
+                    err = f"HTTP {resp.status_code} from {probe_path}"
                     adapter_metrics.record_error(name, err)
         except httpx.HTTPError as exc:
             err = f"Unreachable ({exc.__class__.__name__})"

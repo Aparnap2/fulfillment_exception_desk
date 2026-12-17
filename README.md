@@ -153,42 +153,54 @@ Full browser E2E recording (Playwright Chromium against live PostgreSQL + Redis 
 
 ![Operator Login](docs/media/00-login.png)
 
-### 1. Operations Dashboard
-![Operations Dashboard](docs/media/01-dashboard.png)
+### 1. Agent Command Center
+![Agent Command Center](docs/media/01-dashboard.png)
 
-### 2. Exceptions Queue & Search (`ORD-10482`)
+### 2. Human Approval Center
+![Human Approval Center](docs/media/13-approval-center.png)
+
+### 3. Exceptions Queue & Search (`ORD-10482`)
 ![Exceptions Queue](docs/media/02-cases-list.png)
 
-### 3. Case Detail (`ORD-10482` / `FED-1001`)
+### 4. Investigation Workspace & 5-Tab Agent Explorer (`ORD-10482` / `FED-1001`)
 ![Case Detail ORD-10482](docs/media/03-case-detail-ord10482.png)
 
-### 4. Warehouse Follow-up Dispatched via Mockoon
+### 5. Warehouse Follow-up Dispatched via Mockoon
 ![Warehouse Follow-up](docs/media/04-warehouse-followup.png)
 
-### 5. Idempotent CSV Imports
+### 6. Idempotent CSV Imports
 ![CSV Imports](docs/media/05-csv-imports.png)
 
-### 6. Mockoon Integration Health
+### 7. Mockoon Integration Simulator Health
 ![Integrations Status](docs/media/06-integrations.png)
 
 ---
 
-## Backend Observability, Monitoring & LLM/Agent Tracing
+## Backend Observability, Docker/DB Transactions & API Visualization
 
-### 7. Structured JSON Logs (`structlog` + `X-Correlation-ID`)
+### 8. Structured JSON Logs (`structlog` + `X-Correlation-ID` + OpenRouter)
 ![Backend Structured Logs](docs/media/07-backend-structured-logs.png)
 
-### 8. Monitoring Probes (`/ready` & `/metrics`)
+### 9. Monitoring Probes (`/ready` & `/metrics`)
 ![Monitoring Metrics and Health](docs/media/08-monitoring-metrics-health.png)
 
-### 9. LLM Telemetry & LangGraph Agent Execution Trace (`agent_runs`, `agent_steps`, `llm_telemetry`)
+### 10. LLM Telemetry & LangGraph Agent Execution Trace (`agent_runs`, `agent_steps`, `llm_telemetry`)
 ![LLM and Agent Tracing](docs/media/09-llm-agent-tracing.png)
+
+### 11. Docker Infrastructure, PostgreSQL Logs & Live Transactions (`pg_stat_database`)
+![Docker and PostgreSQL Transactions](docs/media/10-docker-postgres-logs-transactions.png)
+
+### 12. FastAPI OpenAPI / Swagger API Visualization (`/docs`)
+![FastAPI OpenAPI Docs](docs/media/11-fastapi-openapi-docs.png)
+
+### 13. Mockoon External Integration Simulator Endpoints (`:3001`)
+![Mockoon Simulator Endpoints](docs/media/12-mockoon-simulator-endpoints.png)
 
 ---
 
-## Known Limitations (V1)
+## Known Limitations (V1.5)
 
-- **Development-only auth:** Single default operator identity (`ops.manager@brand.example`); no login, RBAC, or multi-tenant isolation.
-- **Mockoon adapters:** External ecommerce, 3PL, support, and warehouse communication endpoints are simulated by Mockoon.
-- **Local file references:** Evidence attachments use local development storage (`./data/uploads`) rather than S3/object storage.
-- **Synchronous CSV processing:** CSV imports run synchronously per request (sufficient for V1 file sizes up to 5 MB).
+- **Lexical retrieval:** Currently uses PostgreSQL full-text search (`ts_rank_cd`) combined with `pgvector` via Reciprocal Rank Fusion (RRF), labeled accurately as `postgres_fts_ts_rank_cd` (not BM25).
+- **OTLP export:** OpenTelemetry SDK instrumentation writes correlated spans to PostgreSQL `trace_spans` and exports over OTLP HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` (Arize Phoenix / Jaeger) is configured.
+- **Mockoon adapters:** External ecommerce, 3PL, support, and warehouse communication endpoints are simulated by `@mockoon/cli`.
+- **Local file references:** Evidence attachments use local development storage rather than S3/object storage.

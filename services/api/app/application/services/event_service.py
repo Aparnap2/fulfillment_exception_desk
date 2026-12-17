@@ -177,29 +177,33 @@ def _dispatch_domain_handler(
                 metadata={"event_id": str(envelope.event_id)},
             )
 
-        ev = Evidence(
-            case_id=case.id,
-            evidence_type="support_ticket",
-            provenance="customer_reported",
-            description=claim,
-            source=envelope.source,
-            source_reference=envelope.external_event_id,
-            observed_at=envelope.occurred_at,
+        existing_ev = db.scalar(
+            select(Evidence).where(Evidence.case_id == case.id, Evidence.description == claim)
         )
-        db.add(ev)
-        db.flush()
-
-        if index_document_fn is not None:
-            index_document_fn(
-                db,
-                tenant_id=tid,
+        if existing_ev is None:
+            ev = Evidence(
                 case_id=case.id,
-                source_type="customer_complaint",
-                source_record_id=str(ev.id),
+                evidence_type="support_ticket",
                 provenance="customer_reported",
-                content=claim,
+                description=claim,
+                source=envelope.source,
+                source_reference=envelope.external_event_id,
                 observed_at=envelope.occurred_at,
             )
+            db.add(ev)
+            db.flush()
+
+            if index_document_fn is not None:
+                index_document_fn(
+                    db,
+                    tenant_id=tid,
+                    case_id=case.id,
+                    source_type="customer_complaint",
+                    source_record_id=str(ev.id),
+                    provenance="customer_reported",
+                    content=claim,
+                    observed_at=envelope.occurred_at,
+                )
 
         # Deduplicate active agent runs on the same case
         active_run = db.scalar(

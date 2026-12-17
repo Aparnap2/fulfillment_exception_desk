@@ -17,6 +17,8 @@ from app.infrastructure.database.models import (
     Investigation,
     Order,
     Package,
+    RetrievalCandidate,
+    RetrievalRun,
     WarehouseFollowUp,
 )
 
@@ -353,8 +355,11 @@ def tool_request_human_review(
 
 
 def tool_search_evidence(ctx: ToolContext, args: SearchEvidenceInput) -> dict[str, object]:
+    import time
+
     from app.infrastructure.retrieval.hybrid_retriever import hybrid_retriever
 
+    t0 = time.monotonic()
     chunks = hybrid_retriever.search(
         ctx.db,
         tenant_id=ctx.tenant_id,
@@ -362,7 +367,39 @@ def tool_search_evidence(ctx: ToolContext, args: SearchEvidenceInput) -> dict[st
         query=args.query,
         top_k=args.top_k,
     )
+    dur_ms = int((time.monotonic() - t0) * 1000)
+    ret_run = RetrievalRun(
+        tenant_id=ctx.tenant_id,
+        case_id=ctx.case_id,
+        query=args.query,
+        normalized_query=args.query.strip().lower(),
+        lexical_retriever="postgres_fts_ts_rank_cd",
+        embedding_model="deterministic_hash_384",
+        lexical_candidates_count=len(chunks),
+        vector_candidates_count=len(chunks),
+        final_context_count=len(chunks),
+        latency_ms=dur_ms,
+    )
+    ctx.db.add(ret_run)
+    ctx.db.flush()
+    for idx, c in enumerate(chunks, start=1):
+        ctx.db.add(
+            RetrievalCandidate(
+                retrieval_run_id=ret_run.id,
+                source_type=c.source_type,
+                source_id=c.source_record_id,
+                title=f"{c.source_type}:{c.source_record_id}",
+                lexical_rank=idx if "fts" in c.retrieval_method or "hybrid" in c.retrieval_method else None,
+                vector_rank=idx if "vector" in c.retrieval_method or "hybrid" in c.retrieval_method else None,
+                rrf_score=float(c.score),
+                final_rank=idx,
+                selected=True,
+            )
+        )
+    ctx.db.flush()
     return {
+        "retrieval_run_id": str(ret_run.id),
+        "lexical_retriever": "postgres_fts_ts_rank_cd",
         "results": [
             {
                 "document_id": str(c.document_id),
@@ -384,73 +421,109 @@ class ToolSpec:
     description: str
     input_model: type[BaseModel]
     handler: Callable[[ToolContext, BaseModel], dict[str, object]]
+    permission_level: str = "read"
+    timeout_seconds: float = 10.0
+    idempotent: bool = True
 
 
 TOOL_REGISTRY: dict[str, ToolSpec] = {
     "get_order": ToolSpec(
-        "get_order", "Read order header", EmptyToolInput, tool_get_order  # type: ignore[arg-type]
+        "get_order", "Read order header", EmptyToolInput, tool_get_order, permission_level="read"  # type: ignore[arg-type]
     ),
     "get_order_items": ToolSpec(
-        "get_order_items", "Read ordered SKUs", EmptyToolInput, tool_get_order_items  # type: ignore[arg-type]
+        "get_order_items", "Read ordered SKUs", EmptyToolInput, tool_get_order_items, permission_level="read"  # type: ignore[arg-type]
     ),
     "get_fulfillments": ToolSpec(
-        "get_fulfillments", "Read 3PL fulfillments", EmptyToolInput, tool_get_fulfillments  # type: ignore[arg-type]
+        "get_fulfillments", "Read 3PL fulfillments", EmptyToolInput, tool_get_fulfillments, permission_level="read"  # type: ignore[arg-type]
     ),
     "get_packages": ToolSpec(
-        "get_packages", "Read physical packages", EmptyToolInput, tool_get_packages  # type: ignore[arg-type]
+        "get_packages", "Read physical packages", EmptyToolInput, tool_get_packages, permission_level="read"  # type: ignore[arg-type]
     ),
     "get_tracking_events": ToolSpec(
-        "get_tracking_events", "Read tracking events", EmptyToolInput, tool_get_tracking_events  # type: ignore[arg-type]
+        "get_tracking_events", "Read tracking events", EmptyToolInput, tool_get_tracking_events, permission_level="read"  # type: ignore[arg-type]
     ),
     "get_customer_complaints": ToolSpec(
-        "get_customer_complaints", "Read complaints", EmptyToolInput, tool_get_customer_complaints  # type: ignore[arg-type]
+        "get_customer_complaints",
+        "Read complaints",
+        EmptyToolInput,
+        tool_get_customer_complaints,  # type: ignore[arg-type]
+        permission_level="read",
     ),
     "get_warehouse_evidence": ToolSpec(
-        "get_warehouse_evidence", "Read warehouse evidence", EmptyToolInput, tool_get_warehouse_evidence  # type: ignore[arg-type]
+        "get_warehouse_evidence",
+        "Read warehouse evidence",
+        EmptyToolInput,
+        tool_get_warehouse_evidence,  # type: ignore[arg-type]
+        permission_level="read",
     ),
     "find_related_cases": ToolSpec(
-        "find_related_cases", "Find related cases", EmptyToolInput, tool_find_related_cases  # type: ignore[arg-type]
+        "find_related_cases", "Find related cases", EmptyToolInput, tool_find_related_cases, permission_level="read"  # type: ignore[arg-type]
     ),
     "compare_fulfillment_quantities": ToolSpec(
         "compare_fulfillment_quantities",
         "Compare ordered vs allocated quantities",
         EmptyToolInput,
         tool_compare_fulfillment_quantities,  # type: ignore[arg-type]
+        permission_level="calc",
     ),
     "validate_evidence_references": ToolSpec(
         "validate_evidence_references",
         "Verify evidence IDs exist",
         ValidateEvidenceInput,
         tool_validate_evidence_references,  # type: ignore[arg-type]
+        permission_level="calc",
     ),
     "evaluate_tracking_freshness": ToolSpec(
         "evaluate_tracking_freshness",
         "Check if tracking is stale",
         EmptyToolInput,
         tool_evaluate_tracking_freshness,  # type: ignore[arg-type]
+        permission_level="calc",
     ),
     "create_investigation_note": ToolSpec(
         "create_investigation_note",
         "Record grounded investigation note",
         CreateNoteInput,
         tool_create_investigation_note,  # type: ignore[arg-type]
+        permission_level="restricted_write",
+        idempotent=False,
     ),
     "create_followup_draft": ToolSpec(
         "create_followup_draft",
         "Draft warehouse follow-up (never dispatches)",
         CreateFollowUpDraftInput,
         tool_create_followup_draft,  # type: ignore[arg-type]
+        permission_level="draft_only",
+        idempotent=True,
     ),
     "request_human_review": ToolSpec(
         "request_human_review",
         "Pause for human operator review",
         RequestHumanReviewInput,
         tool_request_human_review,  # type: ignore[arg-type]
+        permission_level="workflow",
+        idempotent=True,
     ),
     "search_evidence": ToolSpec(
         "search_evidence",
         "Hybrid lexical+vector search over case evidence",
         SearchEvidenceInput,
         tool_search_evidence,  # type: ignore[arg-type]
+        permission_level="read",
     ),
 }
+
+
+def get_tool_catalog() -> list[dict[str, object]]:
+    """Return structured metadata and Pydantic input schemas for all permitted agent tools."""
+    return [
+        {
+            "name": spec.name,
+            "description": spec.description,
+            "permission_level": spec.permission_level,
+            "timeout_seconds": spec.timeout_seconds,
+            "idempotent": spec.idempotent,
+            "input_schema": spec.input_model.model_json_schema(),
+        }
+        for spec in TOOL_REGISTRY.values()
+    ]

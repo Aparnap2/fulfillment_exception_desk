@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { DiagnosticsPage } from "./features/admin/DiagnosticsPage";
+import { AgentCommandCenterPage } from "./features/agent/AgentCommandCenterPage";
+import { ApprovalCenterPage } from "./features/approvals/ApprovalCenterPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { CasesListPage } from "./features/cases/CasesListPage";
 import { CaseDetailPage } from "./features/cases/CaseDetailPage";
@@ -74,11 +77,14 @@ function AuthenticatedShell() {
   return (
     <Layout user={user} onLogout={() => void handleLogout()}>
       <Routes>
-        <Route path="/" element={<DashboardPage />} />
+        <Route path="/" element={<AgentCommandCenterPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/approvals" element={<ApprovalCenterPage />} />
         <Route path="/cases" element={<CasesListPage />} />
         <Route path="/cases/:caseId" element={<CaseDetailPage />} />
         <Route path="/imports" element={<ImportsPage />} />
         <Route path="/integrations" element={<IntegrationsPage />} />
+        <Route path="/diagnostics" element={<DiagnosticsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>

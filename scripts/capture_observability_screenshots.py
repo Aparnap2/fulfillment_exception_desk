@@ -53,12 +53,16 @@ def main() -> None:
     MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
     # 1. Backend structured JSON logs
-    log_path = Path("/tmp/api.log")
+    log_path = Path("/tmp/fed-api.log") if Path("/tmp/fed-api.log").exists() else Path("/tmp/api.log")
     if log_path.exists():
-        lines = [ln for ln in log_path.read_text(errors="ignore").splitlines() if '"http_request"' in ln or '"event"' in ln]
+        lines = [
+            ln
+            for ln in log_path.read_text(errors="ignore").splitlines()
+            if '"http_request"' in ln or '"event"' in ln or "openrouter.ai" in ln
+        ]
         sample_logs = "\n".join(lines[-22:])
     else:
-        sample_logs = "No /tmp/api.log found."
+        sample_logs = "No API log found."
     render_terminal_png(
         "Backend Structured JSON Logs (structlog + Correlation IDs)",
         "services/api — uvicorn :8000",
@@ -112,11 +116,59 @@ FROM llm_telemetry ORDER BY created_at DESC LIMIT 8;
     )
     render_terminal_png(
         "LLM Observability & LangGraph Agent Execution Trace (PostgreSQL)",
-        "agent_runs · agent_steps · llm_telemetry",
+        "agent_runs · agent_steps · llm_telemetry · agent_events",
         db_out,
         MEDIA_DIR / "09-llm-agent-tracing.png",
     )
-    print("Captured backend logs, monitoring, and LLM/agent tracing screenshots.")
+
+    # 4. Docker Containers, PostgreSQL Logs & Transaction Stats
+    docker_ps = subprocess.check_output(
+        ["docker", "ps", "--format", "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"],
+        text=True,
+    )
+    pg_logs = subprocess.check_output(["docker", "logs", "--tail", "12", "fed-postgres"], text=True, stderr=subprocess.STDOUT)
+    tx_sql = """
+SELECT datname, numbackends, xact_commit, xact_rollback, tup_inserted, tup_updated
+FROM pg_stat_database WHERE datname = 'fulfillment_exception_desk';
+
+SELECT 'cases' AS tbl, count(*) FROM cases
+UNION ALL SELECT 'agent_runs', count(*) FROM agent_runs
+UNION ALL SELECT 'agent_steps', count(*) FROM agent_steps
+UNION ALL SELECT 'agent_events', count(*) FROM agent_events
+UNION ALL SELECT 'action_approvals', count(*) FROM action_approvals
+UNION ALL SELECT 'inbox_events', count(*) FROM inbox_events;
+"""
+    tx_out = subprocess.check_output(
+        ["docker", "exec", "fed-postgres", "psql", "-U", "fed_user", "-d", "fulfillment_exception_desk", "-c", tx_sql],
+        text=True,
+    )
+    render_terminal_png(
+        "Docker Infrastructure, PostgreSQL Logs & Live Transactions",
+        "fed-postgres (postgres:16-alpine) · fed-redis (redis:7-alpine)",
+        f"$ docker ps\n{docker_ps}\n$ docker logs --tail 12 fed-postgres\n{pg_logs}\n$ psql -c 'pg_stat_database + row counts'\n{tx_out}",
+        MEDIA_DIR / "10-docker-postgres-logs-transactions.png",
+    )
+
+    # 5. FastAPI OpenAPI / Swagger API Visualization
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1360, "height": 900})
+        page.goto("http://127.0.0.1:8000/docs", wait_until="networkidle")
+        page.wait_for_timeout(1500)
+        page.screenshot(path=str(MEDIA_DIR / "11-fastapi-openapi-docs.png"), full_page=False)
+        browser.close()
+
+    # 6. Mockoon Simulator Logs & Live Endpoint Responses
+    mock_log_path = Path("/tmp/fed-mockoon.log")
+    mock_logs = "\n".join(mock_log_path.read_text(errors="ignore").splitlines()[-15:]) if mock_log_path.exists() else "Mockoon running on :3001"
+    shopify_sample = subprocess.check_output(["curl", "-s", "http://127.0.0.1:3001/ecommerce/orders/ORD-10482"], text=True)[:500]
+    render_terminal_png(
+        "Mockoon External Integration Simulator (:3001)",
+        "@mockoon/cli/9.5.0 · Ecommerce · 3PL · Support · Warehouse Comms",
+        f"$ mockoon-cli logs (/tmp/fed-mockoon.log)\n{mock_logs}\n\n$ curl -s http://127.0.0.1:3001/ecommerce/orders/ORD-10482\n{shopify_sample}",
+        MEDIA_DIR / "12-mockoon-simulator-endpoints.png",
+    )
+    print("Captured backend logs, monitoring, LLM trace, Docker/DB transactions, OpenAPI docs, and Mockoon screenshots.")
 
 
 if __name__ == "__main__":

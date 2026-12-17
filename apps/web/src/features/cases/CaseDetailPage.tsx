@@ -1,7 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, AlertTriangle, Send, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  AlertTriangle,
+  Radio,
+  Send,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
 import { getJson, postJson } from "../../lib/apiClient";
 import {
   ALLOWED_TRANSITIONS,
@@ -10,6 +19,7 @@ import {
 } from "../../lib/statusUtils";
 import type {
   ActionApproval,
+  AgentEvent,
   AgentRun,
   AIFollowUpDraftResult,
   AIInvestigationResult,
@@ -19,6 +29,7 @@ import type {
   ResolutionType,
 } from "../../types/api";
 import { PriorityBadge, StatusBadge } from "../../components/StatusBadge";
+import { InvestigationExplorerTabs } from "./InvestigationExplorerTabs";
 
 export function CaseDetailPage() {
   const { caseId } = useParams<{ caseId: string }>();
@@ -47,6 +58,9 @@ export function CaseDetailPage() {
   const [verifyNotesMap, setVerifyNotesMap] = useState<Record<string, string>>({});
   const [aiInvestigation, setAiInvestigation] = useState<AIInvestigationResult | null>(null);
   const [aiResRec, setAiResRec] = useState<AIResolutionRecommendationResult | null>(null);
+  const [showOverrides, setShowOverrides] = useState(false);
+  const [liveEvents, setLiveEvents] = useState<AgentEvent[]>([]);
+  const [sseConnected, setSseConnected] = useState(false);
 
   const { data: c, isLoading, isError, error } = useQuery({
     queryKey: ["case", caseId],
@@ -60,11 +74,68 @@ export function CaseDetailPage() {
     enabled: Boolean(caseId),
   });
 
+  const { data: persistedEvents } = useQuery({
+    queryKey: ["agent-events", caseId],
+    queryFn: () => getJson<AgentEvent[]>(`/api/v1/cases/${caseId}/agent/events`),
+    enabled: Boolean(caseId),
+  });
+
   const { data: approvals } = useQuery({
     queryKey: ["approvals", caseId],
     queryFn: () => getJson<ActionApproval[]>(`/api/v1/cases/${caseId}/approvals`),
     enabled: Boolean(caseId),
   });
+
+  useEffect(() => {
+    if (persistedEvents) {
+      setLiveEvents(persistedEvents);
+    }
+  }, [persistedEvents]);
+
+  useEffect(() => {
+    if (!caseId || typeof EventSource === "undefined") return;
+    const lastSeq = persistedEvents?.length
+      ? (persistedEvents[persistedEvents.length - 1]?.sequence_number ?? 0)
+      : 0;
+    const es = new EventSource(`/api/v1/cases/${caseId}/agent/stream?after_seq=${lastSeq}`, {
+      withCredentials: true,
+    });
+    es.onopen = () => setSseConnected(true);
+    const eventNames = [
+      "agent.run.started",
+      "agent.plan.created",
+      "agent.plan.revised",
+      "agent.tool.selected",
+      "agent.tool.started",
+      "agent.tool.completed",
+      "agent.evidence.discovered",
+      "agent.hypothesis.updated",
+      "agent.awaiting_external_evidence",
+      "agent.approval.requested",
+      "agent.run.completed",
+      "agent.run.failed",
+    ];
+    const onAgentEvent = (ev: MessageEvent<string>) => {
+      try {
+        const parsed = JSON.parse(ev.data) as AgentEvent;
+        setLiveEvents((prev) =>
+          prev.some((e) => e.id === parsed.id) ? prev : [...prev, parsed]
+        );
+        void queryClient.invalidateQueries({ queryKey: ["agent-runs", caseId] });
+        void queryClient.invalidateQueries({ queryKey: ["agent-explorer", caseId] });
+        void queryClient.invalidateQueries({ queryKey: ["case", caseId] });
+        void queryClient.invalidateQueries({ queryKey: ["approvals", caseId] });
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    };
+    eventNames.forEach((name) => es.addEventListener(name, onAgentEvent as EventListener));
+    es.onerror = () => setSseConnected(false);
+    return () => {
+      setSseConnected(false);
+      es.close();
+    };
+  }, [caseId, persistedEvents?.length, queryClient]);
 
   const invalidate = () => {
     setActionError(null);
@@ -301,40 +372,52 @@ export function CaseDetailPage() {
           </div>
 
           <div className="flex flex-col items-end gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {nextStatuses.map((target) => (
-                <button
-                  key={target}
-                  type="button"
-                  disabled={transitionMut.isPending}
-                  onClick={() => transitionMut.mutate(target)}
-                  className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-                >
-                  &rarr; {STATUS_LABELS[target]}
-                </button>
-              ))}
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                assignMut.mutate(assigneeInput.trim() || null);
-              }}
-              className="flex items-center gap-1.5"
+            <button
+              type="button"
+              onClick={() => setShowOverrides((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              <input
-                value={assigneeInput}
-                onChange={(e) => setAssigneeInput(e.target.value)}
-                placeholder="Assign operator email..."
-                className="rounded-md border border-slate-300 px-2.5 py-1 text-xs w-48"
-              />
-              <button
-                type="submit"
-                disabled={assignMut.isPending}
-                className="px-2.5 py-1 rounded-md bg-slate-800 text-white text-xs font-medium hover:bg-slate-700"
-              >
-                Assign
-              </button>
-            </form>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {showOverrides ? "Hide Operator Overrides" : "Operator Overrides"}
+            </button>
+            {showOverrides && (
+              <>
+                <div className="flex flex-wrap gap-1.5 justify-end">
+                  {nextStatuses.map((target) => (
+                    <button
+                      key={target}
+                      type="button"
+                      disabled={transitionMut.isPending}
+                      onClick={() => transitionMut.mutate(target)}
+                      className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      &rarr; {STATUS_LABELS[target]}
+                    </button>
+                  ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    assignMut.mutate(assigneeInput.trim() || null);
+                  }}
+                  className="flex items-center gap-1.5"
+                >
+                  <input
+                    value={assigneeInput}
+                    onChange={(e) => setAssigneeInput(e.target.value)}
+                    placeholder="Assign operator email..."
+                    className="rounded-md border border-slate-300 px-2.5 py-1 text-xs w-48"
+                  />
+                  <button
+                    type="submit"
+                    disabled={assignMut.isPending}
+                    className="px-2.5 py-1 rounded-md bg-slate-800 text-white text-xs font-medium hover:bg-slate-700"
+                  >
+                    Assign
+                  </button>
+                </form>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -432,24 +515,38 @@ export function CaseDetailPage() {
         {/* Main column: Investigation, Evidence, Warehouse Follow-ups, Resolution */}
         <div className="lg:col-span-5 space-y-5">
           <section className="bg-white rounded-lg border border-slate-200 p-4 shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Investigation Agent (LangGraph)
-              </h2>
-              <button
-                type="button"
-                disabled={startAgentMut.isPending}
-                onClick={() => startAgentMut.mutate()}
-                className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50"
-              >
-                <Sparkles className="w-3 h-3" />
-                {startAgentMut.isPending ? "Investigating..." : "Run Agent"}
-              </button>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Investigation Agent (LangGraph)
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    sseConnected
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  <Radio className="w-2.5 h-2.5" />
+                  {sseConnected ? "Live SSE" : "Persisted Stream"}
+                </span>
+              </div>
+              {showOverrides && (
+                <button
+                  type="button"
+                  disabled={startAgentMut.isPending}
+                  onClick={() => startAgentMut.mutate()}
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  {startAgentMut.isPending ? "Investigating..." : "Manual Rerun"}
+                </button>
+              )}
             </div>
             {agentRuns && agentRuns.length > 0 ? (
-              <div className="space-y-2 text-xs">
-                {agentRuns.slice(0, 2).map((run) => (
-                  <div key={run.id} className="border border-slate-200 rounded p-2.5 space-y-1.5">
+              <div className="space-y-3 text-xs">
+                {agentRuns.slice(0, 1).map((run) => (
+                  <div key={run.id} className="border border-slate-200 rounded p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900">
                         Status: <span className="font-mono">{run.status}</span>
@@ -458,14 +555,40 @@ export function CaseDetailPage() {
                         className={`px-1.5 py-0.5 rounded font-mono text-[10px] ${
                           run.execution_mode === "llm_agent"
                             ? "bg-indigo-100 text-indigo-800"
-                            : "bg-amber-100 text-amber-800"
+                            : run.execution_mode === "human_assisted"
+                              ? "bg-sky-100 text-sky-800"
+                              : "bg-amber-100 text-amber-800"
                         }`}
                       >
                         {run.execution_mode || "deterministic_fallback"} ({run.model_name || "rule_planner"})
                       </span>
                     </div>
+                    <div className="text-[11px] text-slate-600">
+                      <span className="font-semibold text-slate-800">Objective:</span> {run.goal}
+                    </div>
+                    {run.current_hypothesis && (
+                      <div className="rounded bg-indigo-50/70 px-2.5 py-1.5 text-[11px] text-indigo-950">
+                        <span className="font-semibold">Hypothesis:</span> {run.current_hypothesis}
+                      </div>
+                    )}
+                    {run.current_plan_json && run.current_plan_json.length > 0 && (
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-semibold text-slate-700">Current Plan</div>
+                        <ol className="list-decimal list-inside text-[11px] text-slate-600 space-y-0.5">
+                          {run.current_plan_json.map((step, idx) => (
+                            <li key={idx}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                    {run.fallback_reason && (
+                      <div className="text-[11px] text-amber-800 bg-amber-50 rounded px-2 py-1">
+                        Fallback reason: <span className="font-mono">{run.fallback_reason}</span>
+                      </div>
+                    )}
                     <div className="text-[11px] text-slate-500">
-                      {run.tool_call_count} tools · {run.iteration_count} steps
+                      {run.tool_call_count} tools &middot; {run.iteration_count} steps
+                      {run.stopping_reason ? ` · Stop: ${run.stopping_reason}` : ""}
                     </div>
                     <div className="space-y-1 pl-2 border-l-2 border-slate-200">
                       {run.steps.map((s) => (
@@ -475,24 +598,54 @@ export function CaseDetailPage() {
                         </div>
                       ))}
                     </div>
-                    {(run.status === "waiting_for_approval" ||
-                      run.status === "waiting_for_external_evidence") && (
-                      <button
-                        type="button"
-                        disabled={resumeAgentMut.isPending}
-                        onClick={() => resumeAgentMut.mutate(run.id)}
-                        className="mt-1 px-2.5 py-1 rounded bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700"
-                      >
-                        Resume Investigation
-                      </button>
-                    )}
+                    {showOverrides &&
+                      (run.status === "waiting_for_approval" ||
+                        run.status === "waiting_for_external_evidence") && (
+                        <button
+                          type="button"
+                          disabled={resumeAgentMut.isPending}
+                          onClick={() => resumeAgentMut.mutate(run.id)}
+                          className="mt-1 px-2.5 py-1 rounded bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700"
+                        >
+                          Resume Investigation (Override)
+                        </button>
+                      )}
                   </div>
                 ))}
               </div>
             ) : (
               <p className="text-xs text-slate-500">
-                No agent runs yet. Click Run Agent to iteratively gather evidence and draft next steps.
+                Awaiting qualifying domain event to trigger autonomous investigation.
               </p>
+            )}
+            {liveEvents.length > 0 && (
+              <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                <div className="text-xs font-semibold text-slate-800">
+                  Live Agent Event Stream ({liveEvents.length})
+                </div>
+                <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
+                  {liveEvents.slice(-12).map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex items-start justify-between gap-2 text-[11px] bg-slate-50 rounded px-2 py-1"
+                    >
+                      <div>
+                        <span className="font-mono font-medium text-indigo-700">
+                          #{ev.sequence_number} {ev.event_type}
+                        </span>
+                        {typeof ev.payload_json?.tool_name === "string" && (
+                          <span className="ml-1.5 font-mono text-slate-700">
+                            {ev.payload_json.tool_name}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        {formatDateTime(ev.occurred_at)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
             {approvals && approvals.length > 0 && (
               <div className="pt-2 border-t border-slate-100 space-y-2">
@@ -531,6 +684,8 @@ export function CaseDetailPage() {
               </div>
             )}
           </section>
+
+          <InvestigationExplorerTabs caseId={c.id} liveEvents={liveEvents} />
 
           <section className="bg-white rounded-lg border border-slate-200 p-4 shadow-xs">
             <div className="flex items-center justify-between mb-3">

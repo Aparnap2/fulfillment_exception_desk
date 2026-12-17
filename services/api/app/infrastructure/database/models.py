@@ -655,6 +655,13 @@ class AgentRun(Base):
     execution_mode: Mapped[str] = mapped_column(
         String(32), nullable=False, default="deterministic_fallback"
     )
+    prompt_version: Mapped[str] = mapped_column(String(32), nullable=False, default="v1.5")
+    fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    stopping_reason: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    checkpoint_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    current_hypothesis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    current_plan_json: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    next_intended_action: Mapped[str | None] = mapped_column(String(128), nullable=True)
     prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     completion_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     estimated_cost_usd: Mapped[Decimal] = mapped_column(
@@ -701,6 +708,37 @@ class AgentStep(Base):
     )
 
     run: Mapped[AgentRun] = relationship(back_populates="steps")
+
+
+class AgentEvent(Base):
+    """Persisted, ordered event stream for real-time agent observability and SSE."""
+
+    __tablename__ = "agent_events"
+    __table_args__ = (
+        Index("ix_agent_events_case_seq", "case_id", "sequence_number"),
+        Index("ix_agent_events_run_seq", "agent_run_id", "sequence_number"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("agent_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    sequence_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    correlation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    payload_json: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False, default=dict)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
 
 
 class InboxEvent(Base):
@@ -789,5 +827,192 @@ class ActionApproval(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class RetrievalRun(Base):
+    """Persisted hybrid retrieval operation for explainable context assembly."""
+
+    __tablename__ = "retrieval_runs"
+    __table_args__ = (Index("ix_retrieval_runs_tenant_case", "tenant_id", "case_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    query: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_query: Mapped[str] = mapped_column(Text, nullable=False)
+    lexical_retriever: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="postgres_fts_ts_rank_cd"
+    )
+    embedding_model: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="deterministic_hash_384"
+    )
+    lexical_candidates_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    vector_candidates_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    final_context_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    candidates: Mapped[list["RetrievalCandidate"]] = relationship(
+        back_populates="retrieval_run", cascade="all, delete-orphan"
+    )
+
+
+class RetrievalCandidate(Base):
+    """Per-document lexical, vector, and RRF ranking record."""
+
+    __tablename__ = "retrieval_candidates"
+    __table_args__ = (Index("ix_retrieval_candidates_run", "retrieval_run_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    retrieval_run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("retrieval_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    source_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    lexical_rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    lexical_score: Mapped[float | None] = mapped_column(Numeric(10, 6), nullable=True)
+    vector_rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    vector_score: Mapped[float | None] = mapped_column(Numeric(10, 6), nullable=True)
+    rrf_score: Mapped[float] = mapped_column(Numeric(10, 6), nullable=False, default=0.0)
+    final_rank: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    selected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    exclusion_reason: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    retrieval_run: Mapped[RetrievalRun] = relationship(back_populates="candidates")
+
+
+class InvestigationFinding(Base):
+    """Structured investigation finding with provenance and verification status."""
+
+    __tablename__ = "investigation_findings"
+    __table_args__ = (Index("ix_investigation_findings_tenant_case", "tenant_id", "case_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    finding_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    verification_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="unverified"
+    )
+    provenance: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="system_derived"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    citations: Mapped[list["EvidenceCitation"]] = relationship(
+        back_populates="finding", cascade="all, delete-orphan"
+    )
+
+
+class EvidenceCitation(Base):
+    """Verified link from an InvestigationFinding to an underlying source record."""
+
+    __tablename__ = "evidence_citations"
+    __table_args__ = (Index("ix_evidence_citations_finding", "finding_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    finding_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("investigation_findings.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    evidence_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("evidence.id", ondelete="SET NULL"), nullable=True
+    )
+    source_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    field: Mapped[str] = mapped_column(String(128), nullable=False)
+    value_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    provenance: Mapped[str] = mapped_column(String(32), nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    retrieval_path: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="sql_tool"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    finding: Mapped[InvestigationFinding] = relationship(back_populates="citations")
+
+
+class BusinessTransaction(Base):
+    """Domain-level mutation and external side-effect ledger."""
+
+    __tablename__ = "business_transactions"
+    __table_args__ = (Index("ix_business_txns_tenant_case", "tenant_id", "case_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    operation: Mapped[str] = mapped_column(String(64), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    actor_type: Mapped[str] = mapped_column(String(32), nullable=False, default="agent")
+    approval_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    outbox_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    external_action_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="committed")
+    trace_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class TraceSpan(Base):
+    """Correlated OpenTelemetry span persisted for the Investigation Trace Waterfall."""
+
+    __tablename__ = "trace_spans"
+    __table_args__ = (Index("ix_trace_spans_tenant_case", "tenant_id", "case_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    trace_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    span_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    parent_span_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    operation_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="ok")
+    attributes_json: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False, default=dict)
+    started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
