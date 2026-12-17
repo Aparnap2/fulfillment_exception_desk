@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fed-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fed_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fed_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-fulfillment_exception_desk}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - fed_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fed_user} -d ${POSTGRES_DB:-fulfillment_exception_desk}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: fed-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mockoon:
+    image: mockoon/cli:9.5.0
+    container_name: fed-mockoon
+    command: ["--data", "/data/fed-mockoon.json", "--port", "3001"]
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./mockoon/environments/fed-mockoon.json:/data/fed-mockoon.json:ro
+
+volumes:
+  fed_pg_data:

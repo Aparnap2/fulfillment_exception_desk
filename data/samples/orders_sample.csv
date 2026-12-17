@@ -1,0 +1,4 @@
+external_id,order_number,customer_email,customer_name,currency,order_total,ordered_at,source,sku,product_name,ordered_quantity,fulfilled_quantity
+ext-ord-20001,ORD-20001,claire.bennett@example.com,Claire Bennett,USD,188.00,2026-12-14T10:15:00Z,shopify_csv,APP-MERINO-KNIT-OAT-S,Merino Crewneck — Oat / S,1,1
+ext-ord-20001,ORD-20001,claire.bennett@example.com,Claire Bennett,USD,188.00,2026-12-14T10:15:00Z,shopify_csv,APP-SILK-SCARF-NVY-OS,Silk Twill Scarf — Navy / OS,2,1
+ext-ord-20002,ORD-20002,derek.cho@example.com,Derek Cho,USD,142.00,2026-12-14T11:30:00Z,shopify_csv,APP-DENIM-JACKET-IND-L,Selvedge Denim Jacket — Indigo / L,1,1

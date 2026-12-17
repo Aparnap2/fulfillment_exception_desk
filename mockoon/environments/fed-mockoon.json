@@ -1,0 +1,212 @@
+{
+  "uuid": "5b4062f0-8a8d-4902-a3ab-111111111111",
+  "lastMigration": 32,
+  "name": "Fulfillment Exception Desk Mockoon",
+  "endpointPrefix": "",
+  "latency": 0,
+  "port": 3001,
+  "hostname": "",
+  "folders": [],
+  "routes": [
+    {
+      "uuid": "a1111111-1111-1111-1111-111111111101",
+      "type": "http",
+      "documentation": "Mockoon health check",
+      "method": "get",
+      "endpoint": "health",
+      "responses": [
+        {
+          "uuid": "b1111111-1111-1111-1111-111111111101",
+          "body": "{\n  \"status\": \"ok\",\n  \"service\": \"fed-mockoon\",\n  \"timestamp\": \"2026-12-17T00:00:00Z\"\n}",
+          "latency": 0,
+          "statusCode": 200,
+          "label": "Healthy",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "a1111111-1111-1111-1111-111111111102",
+      "type": "http",
+      "documentation": "Fetch order by external ID",
+      "method": "get",
+      "endpoint": "ecommerce/orders/:externalId",
+      "responses": [
+        {
+          "uuid": "b1111111-1111-1111-1111-111111111102",
+          "body": "{\n  \"external_id\": \"{{urlParam 'externalId'}}\",\n  \"order_number\": \"ORD-10482\",\n  \"customer_email\": \"maya.lin@example.com\",\n  \"customer_name\": \"Maya Lin\",\n  \"currency\": \"USD\",\n  \"order_total\": \"214.00\",\n  \"ordered_at\": \"2026-12-10T14:22:00Z\",\n  \"source\": \"mockoon_shopify\",\n  \"items\": [\n    {\n      \"sku\": \"APP-LINEN-SHIRT-BLU-M\",\n      \"product_name\": \"Linen Shirt — Blue / M\",\n      \"ordered_quantity\": 2,\n      \"fulfilled_quantity\": 1\n    },\n    {\n      \"sku\": \"APP-COTTON-TROUSER-BLK-32\",\n      \"product_name\": \"Cotton Trousers — Black / 32\",\n      \"ordered_quantity\": 1,\n      \"fulfilled_quantity\": 1\n    }\n  ]\n}",
+          "latency": 20,
+          "statusCode": 200,
+          "label": "Default order",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "a1111111-1111-1111-1111-111111111103",
+      "type": "http",
+      "documentation": "Fetch fulfillments for order",
+      "method": "get",
+      "endpoint": "fulfillment/orders/:orderExternalId/fulfillments",
+      "responses": [
+        {
+          "uuid": "b1111111-1111-1111-1111-111111111103",
+          "body": "{\n  \"fulfillments\": [\n    {\n      \"external_id\": \"FUL-{{urlParam 'orderExternalId'}}-1\",\n      \"order_external_id\": \"{{urlParam 'orderExternalId'}}\",\n      \"warehouse_id\": \"3PL-NJ-EAST\",\n      \"tracking_number\": \"1Z999AA10123456784\",\n      \"carrier\": \"UPS\",\n      \"shipped_at\": \"2026-12-11T09:15:00Z\",\n      \"status\": \"delivered\"\n    }\n  ]\n}",
+          "latency": 20,
+          "statusCode": 200,
+          "label": "Fulfillments",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "a1111111-1111-1111-1111-111111111104",
+      "type": "http",
+      "documentation": "Fetch support ticket",
+      "method": "get",
+      "endpoint": "support/tickets/:ticketId",
+      "responses": [
+        {
+          "uuid": "b1111111-1111-1111-1111-111111111104",
+          "body": "{\n  \"external_id\": \"{{urlParam 'ticketId'}}\",\n  \"order_number\": \"ORD-10482\",\n  \"customer_email\": \"maya.lin@example.com\",\n  \"subject\": \"Missing Linen Shirt in ORD-10482\",\n  \"description\": \"Package arrived intact with 1 Linen Shirt and 1 Cotton Trousers, but I ordered 2 Linen Shirts.\",\n  \"created_at\": \"2026-12-13T16:40:00Z\"\n}",
+          "latency": 20,
+          "statusCode": 200,
+          "label": "Support ticket",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "a1111111-1111-1111-1111-111111111105",
+      "type": "http",
+      "documentation": "Receive warehouse investigation follow-up",
+      "method": "post",
+      "endpoint": "warehouse/investigations",
+      "responses": [
+        {
+          "uuid": "b1111111-1111-1111-1111-111111111105",
+          "body": "{\n  \"accepted\": true,\n  \"external_reference\": \"WH-INV-{{body 'case_number'}}\",\n  \"status_message\": \"Warehouse investigation logged with {{body 'warehouse_id'}}.\"\n}",
+          "latency": 30,
+          "statusCode": 202,
+          "label": "Accepted",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "a1111111-1111-1111-1111-111111111106",
+      "type": "http",
+      "documentation": "Poll warehouse investigation response",
+      "method": "get",
+      "endpoint": "warehouse/investigations/:externalReference",
+      "responses": [
+        {
+          "uuid": "b1111111-1111-1111-1111-111111111106",
+          "body": "{\n  \"external_reference\": \"{{urlParam 'externalReference'}}\",\n  \"responded\": true,\n  \"responded_at\": \"2026-12-16T18:30:00Z\",\n  \"response\": \"Pack-station scan & scale weight check (0.82 lb vs expected 1.24 lb) confirms only 1 unit of Linen Shirt — Blue / M was packed in carton #1.\"\n}",
+          "latency": 30,
+          "statusCode": 200,
+          "label": "Warehouse response available",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    }
+  ],
+  "rootChildren": [
+    { "type": "route", "uuid": "a1111111-1111-1111-1111-111111111101" },
+    { "type": "route", "uuid": "a1111111-1111-1111-1111-111111111102" },
+    { "type": "route", "uuid": "a1111111-1111-1111-1111-111111111103" },
+    { "type": "route", "uuid": "a1111111-1111-1111-1111-111111111104" },
+    { "type": "route", "uuid": "a1111111-1111-1111-1111-111111111105" },
+    { "type": "route", "uuid": "a1111111-1111-1111-1111-111111111106" }
+  ],
+  "proxyMode": false,
+  "proxyHost": "",
+  "proxyRemovePrefix": false,
+  "tlsOptions": {
+    "enabled": false,
+    "type": "CERT",
+    "pfxPath": "",
+    "certPath": "",
+    "keyPath": "",
+    "caPath": "",
+    "passphrase": ""
+  },
+  "cors": true,
+  "headers": [{ "key": "Content-Type", "value": "application/json" }],
+  "proxyReqHeaders": [{ "key": "", "value": "" }],
+  "proxyResHeaders": [{ "key": "", "value": "" }],
+  "data": [],
+  "callbacks": []
+}

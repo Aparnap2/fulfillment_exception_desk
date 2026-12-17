@@ -1,0 +1,3 @@
+order_number,external_id,warehouse_id,tracking_number,carrier,shipped_at,status
+ORD-20001,FUL-20001-A,3PL-NJ-EAST,1Z999AA10987654321,UPS,2026-12-15T08:45:00Z,delivered
+ORD-20002,FUL-20002-A,3PL-CA-WEST,9400111899223847561234,USPS,2026-12-15T14:10:00Z,in_transit

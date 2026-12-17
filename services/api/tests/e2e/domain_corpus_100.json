@@ -1,0 +1,602 @@
+[
+  {
+    "id": "DOM-001",
+    "group": "normal_missing_item",
+    "scenario_index": 1,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-002",
+    "group": "normal_missing_item",
+    "scenario_index": 2,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-003",
+    "group": "normal_missing_item",
+    "scenario_index": 3,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-004",
+    "group": "normal_missing_item",
+    "scenario_index": 4,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-005",
+    "group": "normal_missing_item",
+    "scenario_index": 5,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-006",
+    "group": "normal_missing_item",
+    "scenario_index": 6,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-007",
+    "group": "normal_missing_item",
+    "scenario_index": 7,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-008",
+    "group": "normal_missing_item",
+    "scenario_index": 8,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-009",
+    "group": "normal_missing_item",
+    "scenario_index": 9,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-010",
+    "group": "normal_missing_item",
+    "scenario_index": 10,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-011",
+    "group": "normal_missing_item",
+    "scenario_index": 11,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-012",
+    "group": "normal_missing_item",
+    "scenario_index": 12,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-013",
+    "group": "normal_missing_item",
+    "scenario_index": 13,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-014",
+    "group": "normal_missing_item",
+    "scenario_index": 14,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-015",
+    "group": "normal_missing_item",
+    "scenario_index": 15,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-016",
+    "group": "normal_missing_item",
+    "scenario_index": 16,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-017",
+    "group": "normal_missing_item",
+    "scenario_index": 17,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-018",
+    "group": "normal_missing_item",
+    "scenario_index": 18,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-019",
+    "group": "normal_missing_item",
+    "scenario_index": 19,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-020",
+    "group": "normal_missing_item",
+    "scenario_index": 20,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-021",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 1,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-022",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 2,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-023",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 3,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-024",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 4,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-025",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 5,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-026",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 6,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-027",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 7,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-028",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 8,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-029",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 9,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-030",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 10,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-031",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 11,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-032",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 12,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-033",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 13,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-034",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 14,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-035",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 15,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-036",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 16,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-037",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 17,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-038",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 18,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-039",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 19,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-040",
+    "group": "split_and_partial_fulfillment",
+    "scenario_index": 20,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-041",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 1,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-042",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 2,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-043",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 3,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-044",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 4,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-045",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 5,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-046",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 6,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-047",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 7,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-048",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 8,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-049",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 9,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-050",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 10,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-051",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 11,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-052",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 12,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-053",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 13,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-054",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 14,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-055",
+    "group": "carrier_tracking_ambiguity",
+    "scenario_index": 15,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-056",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 1,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-057",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 2,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-058",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 3,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-059",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 4,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-060",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 5,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-061",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 6,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-062",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 7,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-063",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 8,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-064",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 9,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-065",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 10,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-066",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 11,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-067",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 12,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-068",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 13,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-069",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 14,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-070",
+    "group": "warehouse_evidence_conflicts",
+    "scenario_index": 15,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-071",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 1,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-072",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 2,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-073",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 3,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-074",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 4,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-075",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 5,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-076",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 6,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-077",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 7,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-078",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 8,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-079",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 9,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-080",
+    "group": "duplicate_and_out_of_order_events",
+    "scenario_index": 10,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-081",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 1,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-082",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 2,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-083",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 3,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-084",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 4,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-085",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 5,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-086",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 6,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-087",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 7,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-088",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 8,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-089",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 9,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-090",
+    "group": "customer_complaint_ambiguity",
+    "scenario_index": 10,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-091",
+    "group": "resolution_and_reopening",
+    "scenario_index": 1,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-092",
+    "group": "resolution_and_reopening",
+    "scenario_index": 2,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-093",
+    "group": "resolution_and_reopening",
+    "scenario_index": 3,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-094",
+    "group": "resolution_and_reopening",
+    "scenario_index": 4,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-095",
+    "group": "resolution_and_reopening",
+    "scenario_index": 5,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-096",
+    "group": "resolution_and_reopening",
+    "scenario_index": 6,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-097",
+    "group": "resolution_and_reopening",
+    "scenario_index": 7,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-098",
+    "group": "resolution_and_reopening",
+    "scenario_index": 8,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-099",
+    "group": "resolution_and_reopening",
+    "scenario_index": 9,
+    "requires_human_review": true
+  },
+  {
+    "id": "DOM-100",
+    "group": "resolution_and_reopening",
+    "scenario_index": 10,
+    "requires_human_review": true
+  }
+]
