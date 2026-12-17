@@ -140,6 +140,11 @@ pnpm build
 
 ## E2E Walkthrough & Screenshots
 
+
+[e2e-walkthrough.webm](https://github.com/user-attachments/assets/ca4757be-54d3-4a4a-941b-6617c91a959c)
+
+
+
 Full browser E2E recording (Playwright Chromium against live PostgreSQL + Redis + Mockoon + FastAPI + Vite):
 
 <video src="docs/media/e2e-walkthrough.webm" controls width="100%">
