@@ -20,14 +20,14 @@ _TRACER_INITIALIZED = False
 
 
 def get_tracer() -> trace.Tracer:
-    """Return the singleton OpenTelemetry tracer, configuring OTLP export if configured."""
+    """Return the singleton OpenTelemetry tracer, configuring OTLP export (Jaeger/Phoenix) if set."""
     global _TRACER_INITIALIZED
     if not _TRACER_INITIALIZED:
         resource = Resource.create({"service.name": "fulfillment-exception-desk-api"})
         provider = TracerProvider(resource=resource)
-        otlp_endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip()
-        if otlp_endpoint:
-            provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=otlp_endpoint)))
+        raw_endpoints = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "").strip()
+        for ep in [e.strip() for e in raw_endpoints.split(",") if e.strip()]:
+            provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=ep)))
         trace.set_tracer_provider(provider)
         _TRACER_INITIALIZED = True
     return trace.get_tracer("fulfillment_exception_desk")

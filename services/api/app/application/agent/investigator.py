@@ -762,7 +762,15 @@ def _run_graph_loop(
     graph.add_conditional_edges("tool", route_after_tool, {"plan": "plan", "end": END})
     compiled = graph.compile()
 
-    final_state = compiled.invoke(run.state_json)  # type: ignore[arg-type]
+    with traced_span(
+        db,
+        tenant_id=run.tenant_id,
+        case_id=run.case_id,
+        agent_run_id=run.id,
+        operation_name="agent.run",
+        attributes={"goal": run.goal[:120]},
+    ):
+        final_state = compiled.invoke(run.state_json)  # type: ignore[arg-type]
 
     run.iteration_count = int(final_state["iteration"])
     run.tool_call_count = int(final_state["tool_calls"])

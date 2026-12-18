@@ -196,6 +196,16 @@ Full browser E2E recording (Playwright Chromium against live PostgreSQL + Redis 
 ### 13. Mockoon External Integration Simulator Endpoints (`:3001`)
 ![Mockoon Simulator Endpoints](docs/media/12-mockoon-simulator-endpoints.png)
 
+### 14. Jaeger Distributed Trace Waterfall (`OTLP :4318` / UI `:16686`)
+Start Jaeger on demand (one container at a time): `./scripts/start_jaeger.sh` (set `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318/v1/traces`), stop with `./scripts/stop_jaeger.sh`.
+
+![Jaeger Distributed Traces](docs/media/14-jaeger-distributed-traces.png)
+
+### 15. Arize Phoenix Agent & LLM Trace Explorer (`OTLP :6006/v1/traces` / UI `:6006`)
+Start Arize Phoenix on demand: `./scripts/start_phoenix.sh` (set `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:6006/v1/traces`), stop with `./scripts/stop_phoenix.sh`.
+
+![Arize Phoenix Traces](docs/media/15-arize-phoenix-llm-traces.png)
+
 ---
 
 ## Known Limitations (V1.5)
